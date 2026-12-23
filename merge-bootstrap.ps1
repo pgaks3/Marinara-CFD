@@ -45,8 +45,8 @@ $parts = foreach ($file in $Add) {
     $manifest = [regex]::Match($body, "(?m)^Write-Source 'MANIFEST\.sha256'")
     if ($manifest.Success) { $cuts += $manifest.Index }
 
-    $pushes = [regex]::Matches($body, "(?m)^Push-Location \$Path\s*$")
-    if ($pushes.Count) {
+    $pushes = [regex]::
+    if $pushes = [regex]::Matches($body, '(?m)^Push-Location \$Path\s*$')
         # Last occurrence, not first: embedded source can contain this line too.
         $last = $pushes[$pushes.Count - 1]
         if (-not $body.Substring($last.Index).Contains('finally { Pop-Location }')) {
