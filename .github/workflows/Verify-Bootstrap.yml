@@ -1,64 +1,121 @@
-name: verify-bootstrap
-on:
-  workflow_dispatch:
+#requires -Version 7.0
+<#
+  Emits one combined bootstrap from a base script and one or more addenda.
 
-concurrency:
-  group: verify-bootstrap
-  cancel-in-progress: true
+  Each addendum is cut at its first '# ----' section banner, and its trailing
+  harness — its own Push-Location/try/finally and its own MANIFEST block — is
+  removed, so only the base's single try and the shared finish survive.
 
-jobs:
-  build-tree:
-    runs-on: windows-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
+  The result is parsed and counted before it is written; a bad strip fails here
+  rather than at line 400 of a real run.
 
-      - name: Merge the chain
-        shell: pwsh
-        run: |
-          Write-Host "cwd: $(Get-Location)"
-          Get-ChildItem -Filter 'barrelcfd-*.ps1' | Select-Object -ExpandProperty Name
-          $add = @(
-            'barrelcfd-add-baffles.ps1','barrelcfd-add-features.ps1','barrelcfd-add-ui.ps1',
-            'barrelcfd-add-provision.ps1','barrelcfd-add-screens.ps1',
-            'barrelcfd-add-crash.ps1','barrelcfd-add-context.ps1'
-          ) | ForEach-Object { Join-Path $PWD $_ }
-          foreach ($f in $add) { if (-not (Test-Path -LiteralPath $f)) { throw "missing $f" } }
-          pwsh -NoProfile -File .\merge-bootstrap.ps1 -Base .\barrelcfd-bootstrap.ps1 -Add ($add -join ',') -Out .\all.ps1
+  Usage: pwsh -File .\merge-bootstrap.ps1 `
+           -Base .\barrelcfd-bootstrap.ps1 `
+           -Add .\barrelcfd-add-baffles.ps1,.\barrelcfd-add-features.ps1
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$Base,
+    [Parameter(Mandatory)][string[]]$Add,
+    [string]$Out = '.\barrelcfd-bootstrap-all.ps1'
+)
+$ErrorActionPreference = 'Stop'
+$utf8 = [Text.UTF8Encoding]::new($false)
 
-      - name: Preflight
-        shell: pwsh
-        run: pwsh -NoProfile -File .\scripts\preflight-addenda.ps1
+# -File mode passes a comma list as one string, so flatten before use.
+$Add = @($Add | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $Add.Count) { throw 'no addenda given' }
 
-      - name: Run the bootstrap
-        shell: pwsh
-        run: pwsh -NoProfile -File .\all.ps1 -Path "${{ github.workspace }}\app" -Force -SkipInstall
+function Read-Text([string]$p) {
+    if (-not (Test-Path -LiteralPath $p)) { throw "missing: $p" }
+    (Get-Content -LiteralPath $p -Raw) -replace "`r`n", "`n"
+}
 
-      - name: Install
-        working-directory: app
-        run: npm ci --no-audit --no-fund
+$base = Read-Text $Base
+$cut = [regex]::Match($base, "(?m)^Write-Source 'MANIFEST\.sha256'")
+if (-not $cut.Success) { throw "base has no MANIFEST marker" }
+$head = $base.Substring(0, $cut.Index)
+if (-not $head.Contains('Push-Location $Path')) { throw 'base has no Push-Location — wrong file?' }
 
-      - name: Typecheck
-        working-directory: app
-        run: npm run typecheck
+$parts = foreach ($file in $Add) {
+    $text = Read-Text $file
 
-      - name: Selftests
-        working-directory: app
-        shell: pwsh
-        run: |
-          Get-ChildItem -Recurse src -Filter '*.selftest.ts' | ForEach-Object {
-            Write-Host "::group::$($_.Name)"
-            node --experimental-strip-types $_.FullName
-            if ($LASTEXITCODE -ne 0) { throw "failed: $($_.Name)" }
-            Write-Host '::endgroup::'
-          }
+    $m = [regex]::Match($text, "(?m)^# -{4,} ")
+    if (-not $m.Success) { throw "$file has no '# ----' section banner" }
+    $body = $text.Substring($m.Index)
 
-      - name: Keep the tree
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: generated-tree
-          path: |
-            app
-            !app/node_modules
-          retention-days: 3
+    # Two things must go: the addendum's own MANIFEST/finish block, and its own
+    # Push-Location/try/finally harness. Whichever starts first wins.
+    $cuts = @()
+    $manifest = [regex]::Match($body, "(?m)^Write-Source 'MANIFEST\.sha256'")
+    if ($manifest.Success) { $cuts += $manifest.Index }
+
+    $pushes = [regex]::Matches($body, "(?m)^Push-Location \$Path\s*$")
+    if ($pushes.Count) {
+        # Last occurrence, not first: embedded source can contain this line too.
+        $last = $pushes[$pushes.Count - 1]
+        if (-not $body.Substring($last.Index).Contains('finally { Pop-Location }')) {
+            throw "$file has a Push-Location with no matching finally"
+        }
+        $cuts += $last.Index
+    }
+
+    if (-not $cuts.Count) { throw "$file has neither a MANIFEST block nor a trailing harness to strip" }
+    $body.Substring(0, [int](($cuts | Measure-Object -Minimum).Minimum)).TrimEnd()
+}
+
+$finish = @(
+    ''
+    'Write-Source ''MANIFEST.sha256'' ($Manifest -join "`n")'
+    'Write-Host "`nFiles written: $($Manifest.Count)" -ForegroundColor Cyan'
+    ''
+    'if ($Init -and -not (Test-Path -LiteralPath (Join-Path $Path ''.git''))) {'
+    '    Push-Location $Path'
+    '    try { git init --initial-branch=main | Out-Null }'
+    '    finally { Pop-Location }'
+    '}'
+    ''
+    'if (-not $SkipInstall) {'
+    '    Push-Location $Path'
+    '    try {'
+    '        npm install --no-audit --no-fund'
+    '        npm run typecheck'
+    '        $tests = Get-ChildItem -Path (Join-Path $Path ''src'') -Recurse -Filter ''*.selftest.ts'''
+    '        $main = Join-Path $Path ''src\backend\selftest.ts'''
+    '        $all = @($main) + ($tests.FullName)'
+    '        foreach ($t in $all) {'
+    '            Write-Host "  test $t" -ForegroundColor Cyan'
+    '            node --experimental-strip-types $t'
+    '            if ($LASTEXITCODE -ne 0) { throw "selftest failed: $t" }'
+    '        }'
+    '    }'
+    '    finally { Pop-Location }'
+    '}'
+    'Write-Host "`nDone." -ForegroundColor Green'
+) -join "`n"
+
+$merged = $head + ($parts -join "`n") + "`n" + $finish
+
+# The output must be one script with one location frame. Validate before writing.
+# Three Push-Location: the base's own, plus the two guarded ones in the finish.
+# Two finally: the base's is above the MANIFEST cut and does not survive.
+$tokens = $null
+$errors = $null
+[void][Management.Automation.Language.Parser]::ParseInput($merged, [ref]$tokens, [ref]$errors)
+if ($errors.Count) {
+    $first = $errors[0]
+    throw "merged output does not parse: $($first.Message) at line $($first.Extent.StartLineNumber)"
+}
+foreach ($pair in @(
+    @{ Name = 'Push-Location $Path'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = 3 }
+    @{ Name = 'finally { Pop-Location }'; Pattern = 'finally \{ Pop-Location \}'; Expect = 2 }
+    @{ Name = '#requires'; Pattern = '#requires -Version'; Expect = 1 }
+    @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
+)) {
+    $n = ([regex]::Matches($merged, $pair.Pattern)).Count
+    if ($n -ne $pair.Expect) { throw "merged output has $n of '$($pair.Name)', expected $($pair.Expect)" }
+}
+
+$outFull = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path (Get-Location).Path $Out }
+[IO.File]::WriteAllText($outFull, $merged, $utf8)
+Write-Host "wrote $Out — $($Add.Count) addenda, $(([regex]::Matches($merged, 'Write-Source ')).Count) source blocks" -ForegroundColor Cyan
