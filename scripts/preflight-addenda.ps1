@@ -50,7 +50,7 @@ foreach ($f in $Addenda) {
     else { Fail "no '# ----' section banner: $f — merge will reject it" }
 
     $hasManifest = $text.Contains("Write-Source 'MANIFEST.sha256'")
-    $hasHarness = [regex]::IsMatch($text, "(?m)^Push-Location \$Path\s*$") -and $text.Contains('finally { Pop-Location }')
+    $hasHarness = [regex]::IsMatch($text, '(?m)^Push-Location \$Path\s*$') -and $text.Contains('finally { Pop-Location }')
     if ($hasManifest -or $hasHarness) { Pass "strippable tail: $f" }
     else { Fail "no MANIFEST block and no trailing harness: $f — nothing for the merge to strip" }
 }
@@ -101,7 +101,7 @@ try {
             $pushExpect = if ($baseFramed) { 3 } else { 2 }
 
             foreach ($pair in @(
-                @{ Name = 'Push-Location frames'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = $pushExpect }
+                @{ Name = 'Push-Location frames'; Pattern = '(?m)^\s*Push-Location \$Path\s*$'; Expect = $pushExpect }
                 @{ Name = 'Pop-Location frames'; Pattern = 'finally \{ Pop-Location \}'; Expect = 2 }
                 @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
                 @{ Name = '#requires header'; Pattern = '#requires -Version'; Expect = 1 }
