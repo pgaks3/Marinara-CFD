@@ -25,7 +25,7 @@ jobs:
           ) | ForEach-Object { Join-Path $PWD $_ }
           foreach ($f in $add) { if (-not (Test-Path -LiteralPath $f)) { throw "missing $f" } }
           pwsh -NoProfile -File .\merge-bootstrap.ps1 -Base .\barrelcfd-bootstrap.ps1 -Add ($add -join ',') -Out .\all.ps1
-     
+
       - name: Preflight
         shell: pwsh
         run: pwsh -NoProfile -File .\scripts\preflight-addenda.ps1
