@@ -365,7 +365,7 @@ Patch-Source -Rel 'src/provision/diagnostics.ts' `
 
 Patch-Source -Rel 'src/provision/diagnostics.ts' `
     -Anchor "  await fs.writeFile(path.join(dir, 'provision.log'), await readLog('provision'));" `
-    -Insert @"
+    -Insert @'
 
   // Crashes: the newest reports plus the log tail. Ten is enough to show a
   // repeating fault without turning the zip into a megabyte of the same stack.
@@ -379,7 +379,7 @@ Patch-Source -Rel 'src/provision/diagnostics.ts' `
   await fs.writeFile(path.join(crashOut, 'index.txt'),
     reports.length ? reports.map((f, i) => `${i + 1}. ${f}`).join('\n') : '(no crash reports)');
   await fs.writeFile(path.join(dir, 'crash.log'), await readLog('crash'));
-"@ `
+'@ `
     -Marker 'crashOut'
 
 node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.scripts.icon='node scripts/make-icon.mjs';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
