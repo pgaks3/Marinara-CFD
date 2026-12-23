@@ -16,11 +16,12 @@ jobs:
       - name: Merge the chain
         shell: pwsh
         run: |
-          $add = (Get-ChildItem -Filter 'barrelcfd-add-*.ps1' | Sort-Object Name | ForEach-Object FullName) -join ','
-          if (-not $add) { throw 'no addenda found — commit barrelcfd-add-*.ps1 first' }
-          Write-Host "addenda: $add"
-          pwsh -NoProfile -File .\merge-bootstrap.ps1 -Base .\barrelcfd-bootstrap.ps1 -Add $add -Out .\all.ps1
-
+          $add = @(
+            'barrelcfd-add-baffles.ps1','barrelcfd-add-features.ps1','barrelcfd-add-ui.ps1',
+            'barrelcfd-add-provision.ps1','barrelcfd-add-screens.ps1',
+            'barrelcfd-add-crash.ps1','barrelcfd-add-context.ps1'
+          ) | ForEach-Object { Join-Path $PWD $_ }
+          pwsh -NoProfile -File .\merge-bootstrap.ps1 -Base .\barrelcfd-bootstrap.ps1 -Add ($add -join ',') -Out .\all.ps1
       - name: Preflight
         shell: pwsh
         run: pwsh -NoProfile -File .\scripts\preflight-addenda.ps1
