@@ -382,10 +382,13 @@ Patch-Source -Rel 'src/provision/diagnostics.ts' `
 '@ `
     -Marker 'crashOut'
 
-node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.scripts.icon='node scripts/make-icon.mjs';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
-
-node scripts/make-icon.mjs
-if ($LASTEXITCODE -ne 0) { throw 'icon generation failed' }
+Push-Location $Path
+try {
+    node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.scripts.icon='node scripts/make-icon.mjs';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+    node scripts/make-icon.mjs
+    if ($LASTEXITCODE -ne 0) { throw 'icon generation failed' }
+}
+finally { Pop-Location }
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
 Write-Host "`nCrash capture, icon, menu and diagnostics wired." -ForegroundColor Green
