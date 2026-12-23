@@ -8,6 +8,9 @@
 
   The result is parsed and shape-checked before it is written; a bad strip fails
   here rather than at line 400 of a real run.
+
+  Patterns containing $ are single-quoted: in double quotes PowerShell expands
+  $Path to the working directory and the regex breaks on the backslashes.
 #>
 [CmdletBinding()]
 param(
@@ -45,8 +48,8 @@ $parts = foreach ($file in $Add) {
     $manifest = [regex]::Match($body, "(?m)^Write-Source 'MANIFEST\.sha256'")
     if ($manifest.Success) { $cuts += $manifest.Index }
 
-    $pushes = [regex]::
-    if $pushes = [regex]::Matches($body, '(?m)^Push-Location \$Path\s*$')
+    $pushes = [regex]::Matches($body, '(?m)^Push-Location \$Path\s*$')
+    if ($pushes.Count) {
         # Last occurrence, not first: embedded source can contain this line too.
         $last = $pushes[$pushes.Count - 1]
         if (-not $body.Substring($last.Index).Contains('finally { Pop-Location }')) {
@@ -101,7 +104,7 @@ if ($errors.Count) {
     throw "merged output does not parse: $($first.Message) at line $($first.Extent.StartLineNumber)"
 }
 
-$pushes = ([regex]::Matches($merged, "(?m)^\s*Push-Location\s+\S+\s*$")).Count
+$pushes = ([regex]::Matches($merged, '(?m)^\s*Push-Location\s+\S+\s*$')).Count
 $pops = ([regex]::Matches($merged, 'finally\s*\{\s*Pop-Location\s*\}')).Count
 if ($pushes -lt 1) { throw 'merged output has no Push-Location at all' }
 if ($pushes -ne $pops) { throw "unbalanced location frames: $pushes Push-Location, $pops Pop-Location" }
