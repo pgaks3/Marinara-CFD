@@ -1,8 +1,8 @@
 #requires -Version 7.0
 <#
   Preflight for the addendum chain. Checks presence, merge shape, patch ordering,
-  target collisions, and that the merged output parses with exactly one location
-  frame. Never touches the working tree. Exit code 1 on any failure.
+  target collisions, and that the merged output parses with the right number of
+  location frames. Never touches the working tree. Exit code 1 on any failure.
 
   Usage: pwsh -File .\scripts\preflight-addenda.ps1
 #>
@@ -95,10 +95,13 @@ try {
             if ($errs.Count) { Fail "merged output does not parse: $($errs[0].Message) line $($errs[0].Extent.StartLineNumber)" }
             else { Pass 'merged output parses' }
 
-            # Three Push-Location: the base's own, plus two guarded in the finish.
-            # Two finally: the base's sits above the MANIFEST cut and does not survive.
+            # Framed base: its own Push-Location plus two guarded in the finish.
+            # Flat base: only the two guarded. Two finally either way.
+            $baseFramed = ([IO.File]::ReadAllText((Join-Path $Path $Base))).Contains('Push-Location $Path')
+            $pushExpect = if ($baseFramed) { 3 } else { 2 }
+
             foreach ($pair in @(
-                @{ Name = 'Push-Location frames'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = 3 }
+                @{ Name = 'Push-Location frames'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = $pushExpect }
                 @{ Name = 'Pop-Location frames'; Pattern = 'finally \{ Pop-Location \}'; Expect = 2 }
                 @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
                 @{ Name = '#requires header'; Pattern = '#requires -Version'; Expect = 1 }
