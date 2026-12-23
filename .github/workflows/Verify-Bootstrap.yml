@@ -29,7 +29,7 @@ jobs:
             'barrelcfd-add-crash.ps1','barrelcfd-add-context.ps1'
           ) | ForEach-Object { Join-Path $PWD $_ }
           foreach ($f in $add) { if (-not (Test-Path -LiteralPath $f)) { throw "missing $f" } }
-          pwsh -NoProfile -File .\merge-bootstrap.ps1 -Base .\barrelcfd-bootstrap.ps1 -Add ($add -join ',') -Out .\all.ps1
+          & .\merge-bootstrap.ps1 -Base .\barrelcfd-bootstrap.ps1 -Add $add -Out .\all.ps1
 
       - name: Preflight
         shell: pwsh
