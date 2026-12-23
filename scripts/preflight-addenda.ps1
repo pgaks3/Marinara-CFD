@@ -95,8 +95,10 @@ try {
             if ($errs.Count) { Fail "merged output does not parse: $($errs[0].Message) line $($errs[0].Extent.StartLineNumber)" }
             else { Pass 'merged output parses' }
 
+            # Three Push-Location: the base's own, plus two guarded in the finish.
+            # Two finally: the base's sits above the MANIFEST cut and does not survive.
             foreach ($pair in @(
-                @{ Name = 'Push-Location frames'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = 2 }
+                @{ Name = 'Push-Location frames'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = 3 }
                 @{ Name = 'Pop-Location frames'; Pattern = 'finally \{ Pop-Location \}'; Expect = 2 }
                 @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
                 @{ Name = '#requires header'; Pattern = '#requires -Version'; Expect = 1 }
