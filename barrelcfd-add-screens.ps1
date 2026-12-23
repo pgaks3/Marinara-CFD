@@ -371,6 +371,463 @@ window.cfd.listHistory().then((rows: any[]) => {
 render();
 '@
 
+# ---------------------------------------------------------------- run screen
+
+Write-Source 'src/ui/screens/run.html' @'
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Running</title>
+<style>
+ :root{color-scheme:dark;--bg:#1f1f1f;--card:#272727;--fg:#eee;--muted:#9aa0a8;--line:#3a3a3a;--acc:#4cc2ff;--bad:#ef4444}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px Inter,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+ header{padding:14px 18px 8px} h1{font-size:15px;margin:0} .sub{font-size:11px;color:var(--muted)}
+ .bar{height:3px;background:var(--line)} .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+ .stats{display:flex;gap:18px;padding:10px 18px;font-size:11px;color:var(--muted)} .stats b{display:block;color:var(--fg);font-size:14px}
+ main{flex:1;overflow:auto;padding:0 18px} .log{height:120px;overflow:auto;background:#111;color:#9aa0a8;font:11px ui-monospace,monospace;padding:8px 12px;white-space:pre-wrap}
+ footer{border-top:1px solid var(--line);padding:10px 18px;display:flex;gap:10px;align-items:center}
+ .gate{flex:1;font-size:11px;color:var(--muted)} .gate.bad{color:var(--bad)}
+ .verdict{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px} .verdict.good{border-color:#22c55e} .verdict.warn{border-color:#f59e0b} .verdict.bad{border-color:var(--bad)}
+ .clip{width:100%;border-radius:9px;margin-bottom:10px}
+</style></head><body>
+<header><h1 id="title">Running</h1><div class="sub" id="phase">starting</div></header>
+<div class="bar"><i id="fill"></i></div>
+<div class="stats"><div><span>shot</span><b id="shot">0 / 0</b></div><div><span>wall</span><b id="wall">—</b></div><div><span>peak</span><b id="peak">—</b></div></div>
+<main id="out"></main>
+<div class="log" id="log"></div>
+<footer><span class="gate" id="gate"></span><button id="cancel">Cancel</button></footer>
+<script type="module" src="./run.js"></script>
+</body></html>
+'@
+
+Write-Source 'src/ui/screens/run.ts' @'
+import { renderResults, type DonePayload } from './results.js';
+
+const $ = (id: string) => document.getElementById(id)!;
+let done = false;
+
+function render(p: DonePayload): void {
+  done = true;
+  $('title').textContent = p.verdict.title;
+  $('phase').textContent = p.cancelled ? 'stopped early' : 'finished';
+  $('cancel').textContent = 'Back';
+  renderResults($('out'), p);
+}
+
+window.cfd.onProgress((p: any) => {
+  if (typeof p.percent === 'number') $('fill').style.width = `${p.percent}%`;
+  if (p.phase) $('phase').textContent = p.phase;
+  if (p.shot) $('shot').textContent = `${p.shot} / ${p.shots}`;
+  if (p.wallC) $('wall').textContent = `${Math.round(p.wallC)} °C`;
+  if (p.peakBar) $('peak').textContent = `${p.peakBar.toFixed(1)} bar`;
+});
+
+window.cfd.onLog((line: string) => {
+  const log = $('log');
+  log.textContent += `${line}\n`;
+  log.scrollTop = log.scrollHeight;
+});
+
+window.cfd.onRunErrors((errors: any[]) => {
+  $('gate').className = 'gate bad';
+  $('gate').textContent = errors[0]?.message ?? 'cannot start';
+  $('cancel').textContent = 'Back';
+});
+
+$('cancel').onclick = async () => {
+  if (done) return window.cfd.historyPayload();
+  await window.cfd.cancel();
+};
+
+window.cfd.onDone((p) => render(p as DonePayload));
+
+const payload = await window.cfd.historyPayload();
+if (payload) render(payload as DonePayload);
+else await window.cfd.begin();
+'@
+
+Write-Source 'src/ui/screens/results.ts' @'
+export interface DonePayload {
+  cancelled: boolean;
+  caseId: string;
+  canRerun: boolean;
+  verdict: { level: 'good' | 'warn' | 'bad'; title: string; detail: string };
+  areaReport: { zone: string; areaShare: number; flowShare: number; ratio: number; verdict: string }[];
+  dead: string[];
+  wallPeakC: number;
+  video?: string;
+}
+
+const LABEL: Record<string, string> = {
+  under: 'flows more than its area',
+  over: 'flows less than its area',
+  tracks: 'tracks its area',
+};
+
+export function renderResults(root: HTMLElement, p: DonePayload): void {
+  root.innerHTML = '';
+
+  const card = document.createElement('div');
+  card.className = `verdict ${p.verdict.level}`;
+  card.innerHTML = '<div class="vt"></div><div class="vd"></div>';
+  card.querySelector('.vt')!.textContent = p.cancelled ? `Stopped early — ${p.verdict.title}` : p.verdict.title;
+  card.querySelector('.vd')!.textContent = p.verdict.detail;
+  root.appendChild(card);
+
+  if (p.video) {
+    const v = document.createElement('video');
+    v.src = p.video;
+    v.controls = true;
+    v.className = 'clip';
+    root.appendChild(v);
+  }
+
+  for (const r of p.areaReport) {
+    const row = document.createElement('div');
+    row.className = 'sub';
+    row.textContent = `${r.zone}: ${(r.flowShare * 100).toFixed(1)}% flow vs ${(r.areaShare * 100).toFixed(1)}% area — ${LABEL[r.verdict] ?? r.verdict}`;
+    root.appendChild(row);
+  }
+
+  if (p.dead.length) {
+    const d = document.createElement('div');
+    d.className = 'gate bad';
+    d.textContent = `No measurable flow through: ${p.dead.join(', ')}`;
+    root.appendChild(d);
+  }
+
+  const acts = document.createElement('div');
+  acts.style.cssText = 'display:flex;gap:8px;margin-top:10px';
+  acts.innerHTML = '<button data-a="folder">Open results folder</button>';
+  if (p.canRerun) acts.insertAdjacentHTML('beforeend', '<button data-a="rerun">Run again</button>');
+  root.appendChild(acts);
+
+  acts.querySelector('[data-a=folder]')?.addEventListener('click', () => window.cfd.openHistory(p.caseId));
+  acts.querySelector('[data-a=rerun]')?.addEventListener('click', () => window.cfd.rerun(p.caseId));
+}
+'@
+
+# ---------------------------------------------------------------- setup screen
+
+Write-Source 'src/ui/screens/setup.html' @'
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Setting up BarrelCFD</title>
+<style>
+ :root{color-scheme:dark;--bg:#1f1f1f;--card:#272727;--fg:#eee;--muted:#9aa0a8;--line:#3a3a3a;--acc:#4cc2ff;--bad:#ef4444;--good:#22c55e}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px Inter,system-ui,sans-serif;display:grid;place-items:center;height:100vh}
+ .box{width:520px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+ h1{font-size:16px;margin:0 0 6px} .sub{font-size:12px;color:var(--muted);margin-bottom:14px}
+ li{font-size:12px;color:var(--muted);margin:5px 0;list-style:none} li.ok{color:var(--good)} li.bad{color:var(--bad)}
+ .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:12px 0} .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+ button{font:inherit;font-size:12px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+ #go{background:var(--acc);color:#00263a;border:none}
+ .hid{display:none} textarea{width:100%;height:90px;font:11px ui-monospace,monospace;background:#111;color:#9aa0a8;border:1px solid var(--line);border-radius:8px}
+</style></head><body>
+<div class="box">
+  <h1 id="title">Setting up the simulation engine</h1>
+  <div class="sub" id="sub">About 4 minutes. You can leave it running.</div>
+  <ul id="steps">
+    <li data-s="check">Checking Windows features</li>
+    <li data-s="wsl">Installing the Linux layer</li>
+    <li data-s="rootfs">Downloading Ubuntu</li>
+    <li data-s="import">Creating the engine</li>
+    <li data-s="provision">Installing OpenFOAM</li>
+    <li data-s="verify">Test shot</li>
+  </ul>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="sub" id="msg"></div>
+  <div id="fail" class="hid"><textarea id="details" readonly></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="diag">Save diagnostics</button><button id="copy">Copy details</button>
+      <button id="uninst">Remove everything</button></div></div>
+  <div style="display:flex;gap:8px;margin-top:14px">
+    <button id="go">Start</button><button id="retry" class="hid">Try again</button><button id="quit">Quit</button></div>
+</div>
+<script type="module" src="./setup.js"></script>
+</body></html>
+'@
+
+Write-Source 'src/ui/screens/setup.ts' @'
+const $ = (id: string) => document.getElementById(id)!;
+const steps = [...document.querySelectorAll<HTMLElement>('#steps li')];
+
+const mark = (stage: string, cls: string) => {
+  const el = steps.find(s => s.dataset.s === stage);
+  if (el) el.className = cls;
+};
+
+const percent = (p: number) => { $('fill').style.width = `${p}%`; };
+
+window.setup.onProgress((p: any) => {
+  mark(p.stage, 'ok');
+  $('msg').textContent = p.message ?? '';
+  if (typeof p.percent === 'number') percent(p.percent);
+});
+
+window.setup.onReboot(() => {
+  $('title').textContent = 'Windows needs a restart';
+  $('sub').textContent = 'Setup continues automatically after the restart.';
+  $('go').textContent = 'Restart now';
+  $('go').classList.remove('hid');
+  $('go').dataset.mode = 'reboot';
+  percent(30);
+});
+
+window.setup.onResume((stage: string, reboots: number) => {
+  if (reboots > 2) {
+    $('msg').textContent = 'Restarted more than twice — try again, and if it repeats run the installer as administrator.';
+    $('retry').classList.remove('hid');
+    return;
+  }
+  const at = steps.findIndex(s => s.dataset.s === stage);
+  steps.forEach((s, i) => { if (i < at) s.className = 'ok'; });
+  $('title').textContent = 'Picking up where setup stopped';
+  $('go').classList.remove('hid');
+});
+
+window.setup.onError((message: string, stage: string) => {
+  mark(stage, 'bad');
+  $('msg').textContent = message;
+  $('fail').classList.remove('hid');
+  $('details').value = `${stage}: ${message}`;
+  $('retry').classList.remove('hid');
+  $('retry').dataset.stage = stage;
+});
+
+window.setup.onFailed((f: any) => {
+  mark(f.stage, 'bad');
+  $('title').textContent = 'Setup could not finish';
+  $('msg').textContent = f.message;
+  $('details').value = `${f.stage}\n${f.detail}\n\n${f.next}`;
+  $('fail').classList.remove('hid');
+  $('retry').classList.remove('hid');
+});
+
+$('go').onclick = () => {
+  if ($('go').dataset.mode === 'reboot') return window.setup.reboot();
+  $('go').classList.add('hid');
+  void window.setup.start();
+};
+$('retry').onclick = () => { $('retry').classList.add('hid'); $('fail').classList.add('hid'); void window.setup.start(); };
+$('quit').onclick = () => window.setup.finish();
+$('diag').onclick = () => window.setup.diagnostics();
+$('copy').onclick = () => window.setup.copyDetails($('details').value);
+$('uninst').onclick = () => window.setup.uninstall();
+'@
+
+# ---------------------------------------------------------------- menu
+
+Write-Source 'src/ui/menu.ts' @'
+import { app, Menu, clipboard, shell, type BrowserWindow } from 'electron';
+import { buildDiagnostics } from '../provision/diagnostics.js';
+import { logPath } from '../provision/log.js';
+import { BUILD } from '../buildinfo.js';
+
+export function installMenu(win: BrowserWindow): void {
+  const diag = async () => {
+    win.webContents.send('help:busy', true);
+    try {
+      const zip = await buildDiagnostics();
+      shell.showItemInFolder(zip);
+      win.webContents.send('help:done', 'Diagnostics saved');
+    } catch (e) {
+      win.webContents.send('help:done', `Could not collect: ${(e as Error).message}`);
+    } finally {
+      win.webContents.send('help:busy', false);
+    }
+  };
+
+  Menu.setApplicationMenu(Menu.buildFromTemplate([
+    { label: 'File', submenu: [{ role: 'quit' }] },
+    { label: 'Edit', submenu: [{ role: 'copy' }, { role: 'paste' }] },
+    { label: 'View', submenu: [{ role: 'reload' }, { role: 'toggleDevTools' }, { type: 'separator' }, { role: 'resetZoom' }, { role: 'zoomIn' }, { role: 'zoomOut' }] },
+    {
+      label: 'Help',
+      submenu: [
+        { label: 'Save diagnostics…', click: diag },
+        { label: 'Open logs folder', click: () => shell.showItemInFolder(logPath('provision')) },
+        { label: 'Copy version info', click: () => clipboard.writeText(`BarrelCFD ${app.getVersion()} (${BUILD.commit.slice(0, 8)}, ${BUILD.date})`) },
+        { type: 'separator' },
+        { label: 'About BarrelCFD', click: () => win.webContents.send('help:about', { version: app.getVersion(), build: BUILD }) },
+      ],
+    },
+  ]));
+}
+'@
+
+# ---------------------------------------------------------------- main process
+
+Write-Source 'src/ui/main.ts' @'
+import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { createBackend } from '../backend/index.js';
+import { parseStep } from '../case/parse.js';
+import { session } from './session.js';
+import { startRun, cancelRun, preflight } from './runHandler.js';
+import * as hist from './history.js';
+import { stash, take } from './undo.js';
+import type { UiSnapshot } from './specFromState.js';
+import { uiPath, assetPath } from '../paths.js';
+import { installMenu } from './menu.js';
+import { buildDiagnostics } from '../provision/diagnostics.js';
+import { uninstallEverything } from '../provision/uninstall.js';
+import { appendLog } from '../provision/log.js';
+import { read as readState, save as saveState, fail as failState, bumpReboot, MAX_REBOOTS } from '../provision/state.js';
+import { fetchVerified } from '../provision/fetch.js';
+import { importDistro, isInstalled, installWsl, enableFeatures } from '../provision/wsl.js';
+import { provision, verify } from '../provision/index.js';
+import { explain } from '../provision/describe.js';
+
+const wsl = { distro: 'BarrelCFD', user: 'cfd', caseRoot: '/home/cfd/cases',
+  openfoamBashrc: '/usr/lib/openfoam/openfoam2406/etc/bashrc' };
+let win: BrowserWindow;
+let backend: Awaited<ReturnType<typeof createBackend>>['backend'];
+let detail: 'draft' | 'standard' | 'high' = 'standard';
+let lastHistory: string | null = null;
+
+async function boot(): Promise<void> {
+  const sel = await createBackend({ wsl, allowMock: !app.isPackaged });
+  backend = sel.backend;
+  win = new BrowserWindow({ width: 1180, height: 840,
+    webPreferences: { preload: fileURLToPath(new URL('./preload.js', import.meta.url)), contextIsolation: true } });
+  installMenu(win);
+
+  const state = await readState();
+  const installed = await isInstalled();
+  if (!installed && (state || app.isPackaged)) {
+    await win.loadFile(uiPath('setup.html'));
+    if (state?.stage) win.webContents.send('setup:resume', state.stage, state.reboots);
+    return;
+  }
+  await win.loadFile(uiPath('review.html'));
+}
+
+ipcMain.handle('model:pick', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'STEP', extensions: ['step', 'stp'] }] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const file = r.filePaths[0];
+  try {
+    await backend.init(`parse_${Date.now()}`);
+    await backend.writeFile('parse/parse.py', await readAsset('case/parse.py'));
+    const model = await parseStep(backend, file);
+    win.webContents.send('model:loaded', { ...model, path: file, name: path.basename(file), stlUrl: '' }, model.cellMm);
+    return file;
+  } catch (e) {
+    win.webContents.send('review:banner', (e as Error).message);
+    return null;
+  }
+});
+
+async function readAsset(rel: string): Promise<string> {
+  const { readFile } = await import('node:fs/promises');
+  return readFile(assetPath(rel), 'utf8');
+}
+
+ipcMain.handle('run:request', async (_e, s: UiSnapshot) => {
+  detail = s.detail;
+  const errors = await preflight(s);
+  if (errors.length) return { ok: false, errors };
+  stash(s);
+  session.save(s);
+  await win.loadFile(uiPath('run.html'));
+  void startRun(s, {
+    backend, wsl, send: (ch, ...a) => win.webContents.send(ch, ...a),
+    detail: s.detail, onCase: (id) => { lastHistory = id; },
+  });
+  return { ok: true, errors: [] };
+});
+
+ipcMain.handle('run:cancel', () => cancelRun());
+ipcMain.handle('run:begin', () => ({ ok: true }));
+ipcMain.handle('run:preflight', (_e, s: UiSnapshot) => preflight(s));
+
+ipcMain.handle('history:payload', async () => (lastHistory ? hist.summary(lastHistory) : null));
+ipcMain.handle('history:list', () => hist.list());
+ipcMain.handle('history:open', async (_e, id: string) => {
+  lastHistory = id;
+  await win.loadFile(uiPath('run.html'));
+});
+ipcMain.handle('history:remove', (_e, id: string) => hist.remove(id));
+ipcMain.handle('history:rerun', async (_e, id: string) => {
+  const snap = (await hist.snapshotFor(id)) as UiSnapshot | null;
+  if (!snap) return { ok: false };
+  const prior = take();
+  if (prior) void prior;
+  session.save(snap);
+  await win.loadFile(uiPath('review.html'));
+  win.webContents.send('review:restore', snap);
+  return { ok: true };
+});
+
+ipcMain.handle('help:diagnostics', () => buildDiagnostics());
+ipcMain.handle('setup:diagnostics', () => buildDiagnostics());
+
+ipcMain.handle('setup:start', async () => {
+  const stage = (await readState())?.stage;
+  const reboots = await bumpReboot();
+  if (reboots > MAX_REBOOTS) {
+    const e = explain(stage ?? 'features', `gave up after ${reboots} restarts`);
+    await failState(stage ?? 'features', e.friendly, e.detail);
+    win.webContents.send('setup:failed', { stage, message: e.friendly, detail: e.detail, next: e.next });
+    return;
+  }
+
+  const send = (st: string, message: string, percent: number) => win.webContents.send('setup:progress', { stage: st, message, percent });
+  try {
+    if (await isInstalled()) { await win.loadFile(uiPath('review.html')); return; }
+
+    if (!['rootfs', 'import', 'provision', 'verify', 'done'].includes(stage ?? '')) {
+      await saveState('features');
+      if (await enableFeatures(p => send(p.stage, p.message, p.percent))) { win.webContents.send('setup:reboot'); return; }
+      await saveState('wsl');
+      if (await installWsl(p => send(p.stage, p.message, p.percent))) { win.webContents.send('setup:reboot'); return; }
+    }
+
+    await saveState('rootfs');
+    const rootfs = path.join(app.getPath('userData'), 'rootfs', 'ubuntu-noble.rootfs.tar.gz');
+    if (!(await hist.exists(rootfs))) {
+      await fetchVerified('https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64-root.tar.xz',
+        'https://cloud-images.ubuntu.com/noble/current/SHA256SUMS', rootfs,
+        p => send('rootfs', `Downloading — ${Math.round(p.received / 1048576)} MB`, 40));
+    }
+
+    await saveState('import');
+    await importDistro(rootfs, path.join(app.getPath('userData'), 'wsl'), p => send(p.stage, p.message, p.percent));
+
+    await saveState('provision');
+    await provision(p => send(p.stage, p.message, p.percent), await readAsset('provision/provision.sh'));
+
+    await saveState('verify');
+    await verify(p => send(p.stage, p.message, p.percent));
+    await saveState('done');
+    await win.loadFile(uiPath('review.html'));
+  } catch (e) {
+    const err = e as Error & { stage?: string };
+    const ex = explain(err.stage ?? 'check', err.message);
+    win.webContents.send('setup:error', ex.friendly, err.stage ?? 'check');
+  }
+});
+
+ipcMain.handle('setup:reboot', () => { app.relaunch(); app.exit(0); });
+ipcMain.handle('setup:finish', () => app.quit());
+ipcMain.handle('setup:copyDetails', (_e, text: string) => { require('electron').clipboard.writeText(text); });
+ipcMain.handle('setup:uninstall', async () => {
+  const report = await uninstallEverything();
+  return report;
+});
+
+if (process.argv.includes('--uninstall-cleanup')) {
+  app.whenReady().then(async () => {
+    const report = await uninstallEverything();
+    await appendLog('uninstall', report.map(r => `${r.ok ? 'ok  ' : 'FAIL'} ${r.step}${r.note ? ` — ${r.note}` : ''}`).join('\n'));
+    app.exit(report.every(r => r.ok) ? 0 : 1);
+  });
+} else {
+  app.whenReady().then(boot);
+}
+
+void shell;
+'@
+
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
 Write-Host "`nScreens, bridge and main process added." -ForegroundColor Green
 }
