@@ -6,11 +6,10 @@
   harness — its own Push-Location/try/finally and its own MANIFEST block — is
   removed, so only the base's body and the shared finish survive.
 
-  The result is parsed and shape-checked before it is written; a bad strip fails
-  here rather than at line 400 of a real run.
+  Patch-Source is injected here because every addendum defines it in the preamble
+  that gets stripped; Write-Source comes from the base.
 
-  Patterns containing $ are single-quoted: in double quotes PowerShell expands
-  $Path to the working directory and the regex breaks on the backslashes.
+  The result is parsed and shape-checked before it is written.
 #>
 [CmdletBinding()]
 param(
@@ -34,6 +33,20 @@ $base = Read-Text $Base
 $cut = [regex]::Match($base, "(?m)^Write-Source 'MANIFEST\.sha256'")
 if (-not $cut.Success) { throw "base has no MANIFEST marker" }
 $head = $base.Substring(0, $cut.Index)
+
+$helper = @'
+
+function Patch-Source {
+    param([Parameter(Mandatory)][string]$Rel, [Parameter(Mandatory)][string]$Anchor, [Parameter(Mandatory)][string]$Insert, [Parameter(Mandatory)][string]$Marker)
+    $full = Join-Path $Path $Rel
+    if (-not (Test-Path -LiteralPath $full)) { throw "patch target missing: $Rel" }
+    $text = [IO.File]::ReadAllText($full)
+    if ($text.Contains($Marker)) { Write-Host "  patched $Rel (already)"; return }
+    if (-not $text.Contains($Anchor)) { throw "patch anchor missing in ${Rel}: $Anchor" }
+    [IO.File]::WriteAllText($full, $text.Replace($Anchor, $Anchor + $Insert), $utf8)
+    Write-Host "  patched $Rel"
+}
+'@
 
 $parts = foreach ($file in $Add) {
     $text = Read-Text $file
@@ -92,7 +105,8 @@ if (-not $SkipInstall) {
 Write-Host "`nDone." -ForegroundColor Green
 '@
 
-$merged = $head + ($parts -join "`n") + "`n" + $finish
+$inject = if ($head.Contains('function Patch-Source')) { '' } else { $helper }
+$merged = $head + $inject + ($parts -join "`n") + "`n" + $finish
 
 # Shape checks. Frames must balance rather than hit a magic number, because the
 # base may or may not open one of its own.
@@ -111,6 +125,7 @@ if ($pushes -ne $pops) { throw "unbalanced location frames: $pushes Push-Locatio
 foreach ($pair in @(
     @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
     @{ Name = '#requires'; Pattern = '#requires -Version'; Expect = 1 }
+    @{ Name = 'Patch-Source definition'; Pattern = 'function Patch-Source'; Expect = 1 }
 )) {
     $n = ([regex]::Matches($merged, $pair.Pattern)).Count
     if ($n -ne $pair.Expect) { throw "merged output has $n of '$($pair.Name)', expected $($pair.Expect)" }
