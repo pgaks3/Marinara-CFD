@@ -1,0 +1,59 @@
+name: verify-bootstrap
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: verify-bootstrap
+  cancel-in-progress: true
+
+jobs:
+  build-tree:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Merge the chain
+        shell: pwsh
+        run: |
+          $add = (Get-ChildItem -Filter 'barrelcfd-add-*.ps1' | Sort-Object Name | ForEach-Object FullName) -join ','
+          if (-not $add) { throw 'no addenda found — commit barrelcfd-add-*.ps1 first' }
+          Write-Host "addenda: $add"
+          pwsh -NoProfile -File .\merge-bootstrap.ps1 -Base .\barrelcfd-bootstrap.ps1 -Add $add -Out .\all.ps1
+
+      - name: Preflight
+        shell: pwsh
+        run: pwsh -NoProfile -File .\scripts\preflight-addenda.ps1
+
+      - name: Run the bootstrap
+        shell: pwsh
+        run: pwsh -NoProfile -File .\all.ps1 -Path "${{ github.workspace }}\app" -Force -SkipInstall
+
+      - name: Install
+        working-directory: app
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        working-directory: app
+        run: npm run typecheck
+
+      - name: Selftests
+        working-directory: app
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse src -Filter '*.selftest.ts' | ForEach-Object {
+            Write-Host "::group::$($_.Name)"
+            node --experimental-strip-types $_.FullName
+            if ($LASTEXITCODE -ne 0) { throw "failed: $($_.Name)" }
+            Write-Host '::endgroup::'
+          }
+
+      - name: Keep the tree
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated-tree
+          path: |
+            app
+            !app/node_modules
+          retention-days: 3
