@@ -4,7 +4,7 @@
 
   Each addendum is cut at its first '# ----' section banner, and its trailing
   harness — its own Push-Location/try/finally and its own MANIFEST block — is
-  removed, so only the base's single try and the shared finish survive.
+  removed, so only the base's body and the shared finish survive.
 
   The result is parsed and counted before it is written; a bad strip fails here
   rather than at line 400 of a real run.
@@ -35,7 +35,10 @@ $base = Read-Text $Base
 $cut = [regex]::Match($base, "(?m)^Write-Source 'MANIFEST\.sha256'")
 if (-not $cut.Success) { throw "base has no MANIFEST marker" }
 $head = $base.Substring(0, $cut.Index)
-if (-not $head.Contains('Push-Location $Path')) { throw 'base has no Push-Location — wrong file?' }
+
+# Some base revisions wrap everything in Push-Location/try; this one writes via
+# absolute paths and only frames the install blocks. Adapt the counts to it.
+$baseFramed = $head.Contains('Push-Location $Path')
 
 $parts = foreach ($file in $Add) {
     $text = Read-Text $file
@@ -96,9 +99,12 @@ $finish = @(
 
 $merged = $head + ($parts -join "`n") + "`n" + $finish
 
-# The output must be one script with one location frame. Validate before writing.
-# Three Push-Location: the base's own, plus the two guarded ones in the finish.
-# Two finally: the base's is above the MANIFEST cut and does not survive.
+# The output must be one script with the right number of location frames.
+# Framed base: its own Push-Location, plus two guarded ones in the finish, and
+# two finally (the base's sits above the MANIFEST cut and does not survive).
+# Flat base: only the two guarded frames in the finish.
+$pushExpect = if ($baseFramed) { 3 } else { 2 }
+
 $tokens = $null
 $errors = $null
 [void][Management.Automation.Language.Parser]::ParseInput($merged, [ref]$tokens, [ref]$errors)
@@ -107,7 +113,7 @@ if ($errors.Count) {
     throw "merged output does not parse: $($first.Message) at line $($first.Extent.StartLineNumber)"
 }
 foreach ($pair in @(
-    @{ Name = 'Push-Location $Path'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = 3 }
+    @{ Name = 'Push-Location $Path'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = $pushExpect }
     @{ Name = 'finally { Pop-Location }'; Pattern = 'finally \{ Pop-Location \}'; Expect = 2 }
     @{ Name = '#requires'; Pattern = '#requires -Version'; Expect = 1 }
     @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
