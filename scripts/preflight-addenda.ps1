@@ -19,6 +19,7 @@ $Addenda = @(
     'barrelcfd-add-baffles.ps1'
     'barrelcfd-add-features.ps1'
     'barrelcfd-add-ui.ps1'
+    'barrelcfd-add-provision.ps1'
     'barrelcfd-add-screens.ps1'
     'barrelcfd-add-crash.ps1'
     'barrelcfd-add-context.ps1'
