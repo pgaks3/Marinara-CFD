@@ -22,6 +22,10 @@ param(
 $ErrorActionPreference = 'Stop'
 $utf8 = [Text.UTF8Encoding]::new($false)
 
+# -File mode passes a comma list as one string, so flatten before use.
+$Add = @($Add | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if (-not $Add.Count) { throw 'no addenda given' }
+
 function Read-Text([string]$p) {
     if (-not (Test-Path -LiteralPath $p)) { throw "missing: $p" }
     (Get-Content -LiteralPath $p -Raw) -replace "`r`n", "`n"
@@ -31,6 +35,7 @@ $base = Read-Text $Base
 $cut = [regex]::Match($base, "(?m)^Write-Source 'MANIFEST\.sha256'")
 if (-not $cut.Success) { throw "base has no MANIFEST marker" }
 $head = $base.Substring(0, $cut.Index)
+if (-not $head.Contains('Push-Location $Path')) { throw 'base has no Push-Location — wrong file?' }
 
 $parts = foreach ($file in $Add) {
     $text = Read-Text $file
@@ -47,6 +52,7 @@ $parts = foreach ($file in $Add) {
 
     $pushes = [regex]::Matches($body, "(?m)^Push-Location \$Path\s*$")
     if ($pushes.Count) {
+        # Last occurrence, not first: embedded source can contain this line too.
         $last = $pushes[$pushes.Count - 1]
         if (-not $body.Substring($last.Index).Contains('finally { Pop-Location }')) {
             throw "$file has a Push-Location with no matching finally"
@@ -91,6 +97,8 @@ $finish = @(
 $merged = $head + ($parts -join "`n") + "`n" + $finish
 
 # The output must be one script with one location frame. Validate before writing.
+# Three Push-Location: the base's own, plus the two guarded ones in the finish.
+# Two finally: the base's is above the MANIFEST cut and does not survive.
 $tokens = $null
 $errors = $null
 [void][Management.Automation.Language.Parser]::ParseInput($merged, [ref]$tokens, [ref]$errors)
@@ -99,7 +107,7 @@ if ($errors.Count) {
     throw "merged output does not parse: $($first.Message) at line $($first.Extent.StartLineNumber)"
 }
 foreach ($pair in @(
-    @{ Name = 'Push-Location $Path'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = 2 }
+    @{ Name = 'Push-Location $Path'; Pattern = "(?m)^\s*Push-Location \$Path\s*$"; Expect = 3 }
     @{ Name = 'finally { Pop-Location }'; Pattern = 'finally \{ Pop-Location \}'; Expect = 2 }
     @{ Name = '#requires'; Pattern = '#requires -Version'; Expect = 1 }
     @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
