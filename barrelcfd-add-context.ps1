@@ -379,7 +379,42 @@ Patch-Source -Rel 'src/ui/main.ts' `
     -Anchor "  detail = s.detail;" `
     -Insert "`n  noteContext({ detail: s.detail, snapshotKeys: Object.keys(s), baffleCount: Array.isArray((s as any).baffles) ? (s as any).baffles.length : 0 });" `
     -Marker 'snapshotKeys'
+# ---------------------------------------------------------------- end marking
 
+# Which end is the muzzle. Defaults to the cap end and is flipped from the
+# review screen; the spec refuses an inlet and outlet on the same end.
+Patch-Source -Rel 'src/ui/specFromState.ts' `
+    -Anchor "  reflexBehindMuzzleMm?: number;" `
+    -Insert "`n  ends?: { inlet: 'breech' | 'cap'; outlet: 'breech' | 'cap' };" `
+    -Marker 'outlet: .breech. | .cap. };'
+
+Patch-Source -Rel 'src/ui/specFromState.ts' `
+    -Anchor "  const q = Q[s.detail];" `
+    -Insert "`n  const ends = s.ends ?? { inlet: 'breech' as const, outlet: 'cap' as const };`n  if (ends.inlet === ends.outlet) throw new SpecError('the gas cannot enter and leave the same end');" `
+    -Marker 'cannot enter and leave the same end'
+
+Patch-Source -Rel 'src/ui/specFromState.ts' `
+    -Anchor "    type: s.type," `
+    -Insert "`n    ends," `
+    -Marker '    ends,'
+
+# Record the mapping so the case says which geometric end is which.
+Patch-Source -Rel 'src/case/writer.ts' `
+    -Anchor "  await backend.init(spec.id);" `
+    -Insert "`n  const ends = spec.ends ?? { inlet: 'breech' as const, outlet: 'cap' as const };`n  await backend.writeFile('system/endMap', 'inlet ' + ends.inlet + ';\noutlet ' + ends.outlet + ';\n');" `
+    -Marker 'system/endMap'
+
+# The screen sends a side, not a role pair.
+Patch-Replace -Rel 'src/ui/screens/review.ts' `
+    -Find '  ends: end,' `
+    -With '  ends: end === ''front''`n    ? { inlet: ''breech'' as const, outlet: ''cap'' as const }`n    : { inlet: ''cap'' as const, outlet: ''breech'' as const },' `
+    -Marker 'outlet: ''cap'' as const }'
+
+# Reset the choice on every load, and say so when the CAD names were poor.
+Patch-Source -Rel 'src/ui/screens/review.ts' `
+    -Anchor "  $('wallMm').value = String(m.geometry.wallMm);" `
+    -Insert "`n  end = 'front';`n  $('endFront').classList.add('on');`n  $('endRear').classList.remove('on');`n  preview?.setMuzzleEnd('front');`n  if (m.confidence === 'low') $('banner').classList.remove('hid');" `
+    -Marker "end = 'front';"
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
 Write-Host "`nContext, renderer types and corrections applied." -ForegroundColor Green
 }
