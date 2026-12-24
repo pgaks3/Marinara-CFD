@@ -6,8 +6,8 @@
   harness — its own Push-Location/try/finally and its own MANIFEST block — is
   removed, so only the base's body and the shared finish survive.
 
-  Patch-Source is injected here because every addendum defines it in the preamble
-  that gets stripped; Write-Source comes from the base.
+  Patch-Source inserts after an anchor; Patch-Replace substitutes a string. Both
+  are injected here because addenda define them in the preamble that gets stripped.
 
   The result is parsed and shape-checked before it is written.
 #>
@@ -45,6 +45,17 @@ function Patch-Source {
     if (-not $text.Contains($Anchor)) { throw "patch anchor missing in ${Rel}: $Anchor" }
     [IO.File]::WriteAllText($full, $text.Replace($Anchor, $Anchor + $Insert), $utf8)
     Write-Host "  patched $Rel"
+}
+
+function Patch-Replace {
+    param([Parameter(Mandatory)][string]$Rel, [Parameter(Mandatory)][string]$Find, [Parameter(Mandatory)][string]$With, [Parameter(Mandatory)][string]$Marker)
+    $full = Join-Path $Path $Rel
+    if (-not (Test-Path -LiteralPath $full)) { throw "patch target missing: $Rel" }
+    $text = [IO.File]::ReadAllText($full)
+    if ($text.Contains($Marker)) { Write-Host "  replaced $Rel (already)"; return }
+    if (-not $text.Contains($Find)) { throw "replace target missing in ${Rel}: $Find" }
+    [IO.File]::WriteAllText($full, $text.Replace($Find, $With), $utf8)
+    Write-Host "  replaced $Rel"
 }
 '@
 
@@ -126,6 +137,7 @@ foreach ($pair in @(
     @{ Name = 'MANIFEST write'; Pattern = "(?m)^Write-Source 'MANIFEST\.sha256'"; Expect = 1 }
     @{ Name = '#requires'; Pattern = '#requires -Version'; Expect = 1 }
     @{ Name = 'Patch-Source definition'; Pattern = 'function Patch-Source'; Expect = 1 }
+    @{ Name = 'Patch-Replace definition'; Pattern = 'function Patch-Replace'; Expect = 1 }
 )) {
     $n = ([regex]::Matches($merged, $pair.Pattern)).Count
     if ($n -ne $pair.Expect) { throw "merged output has $n of '$($pair.Name)', expected $($pair.Expect)" }
