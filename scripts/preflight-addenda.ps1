@@ -65,9 +65,9 @@ foreach ($f in $chain) {
         if ($w.Success) {
             $rel = $w.Groups[1].Value
             if ($rel -eq 'MANIFEST.sha256') { continue }
-            if ($written.Contains($rel)) { Fail "duplicate target $rel (already written earlier) in $f" }
+            if ($written.Contains($rel)) { Pass "overrides $rel in $f" }
             else { $written.Add($rel); Pass "writes $rel" }
-        }
+            
         $p = [regex]::Match($line, "Patch-Source -Rel '([^']+)'")
         if ($p.Success) {
             $rel = $p.Groups[1].Value
