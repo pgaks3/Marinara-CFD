@@ -168,9 +168,9 @@ $text = $text.Replace("win.loadFile(uiPath('setup.html'))", "win.loadFile((setSc
 Write-Host "  screen labels bound to load calls"
 
 Patch-Source -Rel 'src/ui/main.ts' `
-    -Anchor "win.webContents.send('model:loaded'," `
-    -Insert "noteContext({ model: path, modelName: path.split(/[\\\\/]/).pop() });`n    " `
-    -Marker 'noteContext({ model:'
+    -Anchor "    const model = await parseStep(backend, file);" `
+    -Insert "`n    noteContext({ model: file, modelName: path.basename(file) });" `
+    -Marker 'noteContext({ model: file'
 
 Patch-Source -Rel 'src/ui/main.ts' `
     -Anchor "  detail = s.detail;" `
