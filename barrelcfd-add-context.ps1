@@ -412,11 +412,11 @@ Patch-Replace -Rel 'src/ui/screens/review.ts' `
     -Find '  ends: end,' `
     -With '  ends: end === ''front''`n    ? { inlet: ''breech'' as const, outlet: ''cap'' as const }`n    : { inlet: ''cap'' as const, outlet: ''breech'' as const },' `
     -Marker 'outlet: ''cap'' as const }'
-
+    
 # Reset the choice on every load, and say so when the CAD names were poor.
 Patch-Source -Rel 'src/ui/screens/review.ts' `
-    -Anchor "  $('wallMm').value = String(m.geometry.wallMm);" `
-    -Insert "`n  end = 'front';`n  $('endFront').classList.add('on');`n  $('endRear').classList.remove('on');`n  preview?.setMuzzleEnd('front');`n  if (m.confidence === 'low') {`n    $('banner').textContent = 'The CAD names were unclear — check which end the gas leaves.';`n    $('banner').classList.remove('hid');`n  }" `
+    -Anchor '  $(''wallMm'').value = String(m.geometry.wallMm);' `
+    -Insert "`n  end = 'front';`n  `$('endFront').classList.add('on');`n  `$('endRear').classList.remove('on');`n  preview?.setMuzzleEnd('front');`n  if (m.confidence === 'low') {`n    `$('banner').textContent = 'The CAD names were unclear — check which end the gas leaves.';`n    `$('banner').classList.remove('hid');`n  }" `
     -Marker "end = 'front';"
 
 # ---------------------------------------------------------------- advanced tab
