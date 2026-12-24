@@ -418,4 +418,17 @@ Patch-Source -Rel 'src/ui/screens/review.ts' `
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
 Write-Host "`nContext, renderer types and corrections applied." -ForegroundColor Green
 }
+# ---------------------------------------------------------------- advanced tab
+
+# Advanced values override the parsed geometry; blank falls back to the model.
+Patch-Replace -Rel 'src/ui/screens/review.ts' `
+    -Find '  geometry: st.geo(),' `
+    -With '  geometry: (() => {`n    const g = st.geo();`n    if (!g) return null;`n    return {`n      ...g,`n      barrelLengthMm: Number($(''barrelMm'').value) || g.barrelLengthMm,`n      chamberLengthMm: Number($(''chamberMm'').value) || g.chamberLengthMm,`n      portRowMm: Number($(''portRowMm'').value) || g.portRowMm,`n      wallMm: Number($(''wallMm'').value) || g.wallMm,`n    };`n  })(),' `
+    -Marker "Number($('barrelMm').value)"
+
+# Wall thickness is the one advanced value that can silently ruin a run.
+Patch-Replace -Rel 'src/ui/screens/review.ts' `
+    -Find '  const ready = !!st.geo() && !!$(chr(39)+chr(39))' `
+    -With 'x' `
+    -Marker 'x'
 finally { Pop-Location }
