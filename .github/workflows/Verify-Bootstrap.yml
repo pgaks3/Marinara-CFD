@@ -24,8 +24,8 @@ jobs:
           Write-Host "cwd: $(Get-Location)"
           Get-ChildItem -Filter 'barrelcfd-*.ps1' | Select-Object -ExpandProperty Name
           $add = @(
-            'barrelcfd-add-baffles.ps1','barrelcfd-add-features.ps1','barrelcfd-add-ui.ps1',
-            'barrelcfd-add-provision.ps1','barrelcfd-add-wiring.ps1',
+            'barrelcfd-add-baffles.ps1','barrelcfd-add-features.ps1','barrelcfd-add-case.ps1',
+            'barrelcfd-add-ui.ps1','barrelcfd-add-provision.ps1','barrelcfd-add-wiring.ps1',
             'barrelcfd-add-screens.ps1','barrelcfd-add-crash.ps1','barrelcfd-add-context.ps1'
           ) | ForEach-Object { Join-Path $PWD $_ }
           foreach ($f in $add) { if (-not (Test-Path -LiteralPath $f)) { throw "missing $f" } }
