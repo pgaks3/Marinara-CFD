@@ -410,8 +410,8 @@ Patch-Source -Rel 'src/case/writer.ts' `
 # The screen sends a side, not a role pair.
 Patch-Replace -Rel 'src/ui/screens/review.ts' `
     -Find '  ends: end,' `
-    -With '  ends: end === ''front''`n    ? { inlet: ''breech'' as const, outlet: ''cap'' as const }`n    : { inlet: ''cap'' as const, outlet: ''breech'' as const },' `
-    -Marker 'outlet: ''cap'' as const }'
+    -With "  ends: end === 'front'`n    ? { inlet: 'breech' as const, outlet: 'cap' as const }`n    : { inlet: 'cap' as const, outlet: 'breech' as const }," `
+    -Marker "outlet: 'cap' as const }"
     
 # Reset the choice on every load, and say so when the CAD names were poor.
 Patch-Source -Rel 'src/ui/screens/review.ts' `
@@ -424,8 +424,8 @@ Patch-Source -Rel 'src/ui/screens/review.ts' `
 # Advanced values override the parsed geometry; blank falls back to the model.
 Patch-Replace -Rel 'src/ui/screens/review.ts' `
     -Find '  geometry: st.geo(),' `
-    -With '  geometry: (() => {`n    const g = st.geo();`n    if (!g) return null;`n    return {`n      ...g,`n      barrelLengthMm: Number($(''barrelMm'').value) || g.barrelLengthMm,`n      chamberLengthMm: Number($(''chamberMm'').value) || g.chamberLengthMm,`n      portRowMm: Number($(''portRowMm'').value) || g.portRowMm,`n      wallMm: Number($(''wallMm'').value) || g.wallMm,`n      twistIn: Number($(''twistIn'').value) || undefined,`n    };`n  })(),' `
-    -Marker "Number($('barrelMm').value)"
+    -With "  geometry: (() => {`n    const g = st.geo();`n    if (!g) return null;`n    return {`n      ...g,`n      barrelLengthMm: Number(`$('barrelMm').value) || g.barrelLengthMm,`n      chamberLengthMm: Number(`$('chamberMm').value) || g.chamberLengthMm,`n      portRowMm: Number(`$('portRowMm').value) || g.portRowMm,`n      wallMm: Number(`$('wallMm').value) || g.wallMm,`n      twistIn: Number(`$('twistIn').value) || undefined,`n    };`n  })()," `
+    -Marker "Number(`$('barrelMm').value)"
 
 # Wall thickness is the one advanced value that can silently ruin a run.
 Patch-Replace -Rel 'src/ui/screens/review.ts' `
