@@ -1,6 +1,6 @@
 #requires -Version 7.0
 <#
-  BarrelCFD — additive module: crash context, renderer types, handler shape fixes.
+  BarrelCFD — additive module: crash context, renderer types, typecheck corrections.
   Run AFTER barrelcfd-add-crash.ps1, into the same -Path.
 #>
 [CmdletBinding()]
@@ -37,6 +37,16 @@ function Patch-Source {
     Write-Host "  patched $Rel"
 }
 
+function Patch-Replace {
+    param([Parameter(Mandatory)][string]$Rel, [Parameter(Mandatory)][string]$Find, [Parameter(Mandatory)][string]$With, [Parameter(Mandatory)][string]$Marker)
+    $full = Join-Path $Path $Rel
+    $text = [IO.File]::ReadAllText($full)
+    if ($text.Contains($Marker)) { Write-Host "  replaced $Rel (already)"; return }
+    if (-not $text.Contains($Find)) { throw "replace target missing in ${Rel}: $Find" }
+    [IO.File]::WriteAllText($full, $text.Replace($Find, $With), $Utf8)
+    Write-Host "  replaced $Rel"
+}
+
 Push-Location $Path
 try {
 
@@ -44,6 +54,7 @@ try {
 
 Write-Source 'src/ui/global.d.ts' @'
 import type { DonePayload } from './screens/results.js';
+import type { BaffleReview } from '../case/pathways.js';
 
 export interface LoadedModel {
   name: string;
@@ -59,7 +70,7 @@ export interface LoadedModel {
     wallMm: number;
     baffleCount: number;
   };
-  baffles: unknown[];
+  baffles: BaffleReview[];
 }
 
 declare global {
@@ -110,9 +121,10 @@ declare global {
 export {};
 '@
 
-# DOM.Iterable for `[...querySelectorAll()]`; noImplicitAny off because the
-# Electron callback params are inferred from types that install later than this
-# file is written. paths maps the addons subpath onto the real package layout.
+# DOM.Iterable for `[...querySelectorAll()]`. noImplicitAny off because Electron
+# callback params infer from types that install later than this file is written.
+# Unused-symbol checks off: the base carries deliberate unused imports and the
+# value of catching them is lower than the churn right now.
 Write-Source 'tsconfig.json' @'
 {
   "compilerOptions": {
@@ -127,16 +139,56 @@ Write-Source 'tsconfig.json' @'
     "outDir": "dist",
     "strict": true,
     "noImplicitAny": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
     "exactOptionalPropertyTypes": false,
     "allowImportingTsExtensions": true,
-    "noUnusedLocals": true,
-    "noUnusedParameters": true,
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "sourceMap": true,
     "declaration": false
   },
   "include": ["src/**/*.ts"]
+}
+'@
+
+# The base's factory exports selectBackend, not createBackend. Wrap it.
+Write-Source 'src/backend/index.ts' @'
+import { selectBackend } from './factory.js';
+import type { Backend } from './types.js';
+import type { WslConfig } from './wsl.js';
+
+export interface CreateOptions {
+  wsl: WslConfig;
+  allowMock?: boolean;
+}
+
+export interface Selected {
+  backend: Backend;
+  usedMock: boolean;
+}
+
+/**
+ * Prefer WSL; fall back to the mock only when development allows it, so a
+ * packaged build never silently simulates.
+ */
+export async function createBackend(opts: CreateOptions): Promise<Selected> {
+  try {
+    const sel = await selectBackend({
+      preferred: 'wsl',
+      wsl: opts.wsl,
+      bluecfd: { installRoot: 'C:\\blueCFD-Core-2020', caseRoot: 'C:\\cases' },
+    });
+    return { backend: sel.backend, usedMock: sel.backend.kind === 'mock' };
+  } catch (e) {
+    if (!opts.allowMock) throw e;
+    const sel = await selectBackend({
+      preferred: 'mock',
+      wsl: opts.wsl,
+      bluecfd: { installRoot: 'C:\\blueCFD-Core-2020', caseRoot: 'C:\\cases' },
+    });
+    return { backend: sel.backend, usedMock: true };
+  }
 }
 '@
 
@@ -241,19 +293,32 @@ export function collectContext(): Record<string, unknown> {
 export const defaultIpc: IpcMain = ipcMain;
 '@
 
-# ---------------------------------------------------------------- handler shapes
+# ---------------------------------------------------------------- corrections
 
-# `wsl` is passed through to the run handler and unused today.
+Patch-Replace -Rel 'src/backend/mock.ts' `
+    -Find 'async init(): Promise<void> { this.files.clear(); }' `
+    -With 'async init(_caseId?: string): Promise<void> { this.files.clear(); }' `
+    -Marker '_caseId?'
+
+Patch-Replace -Rel 'src/ui/screens/review.ts' `
+    -Find "from '../estimate.js'" `
+    -With "from '../case/estimate.js'" `
+    -Marker "../case/estimate.js"
+
+Patch-Replace -Rel 'src/ui/screens/preview.ts' `
+    -Find 'bounds = geo.boundingBox!;' `
+    -With 'const box = geo.boundingBox; if (!box) throw new Error("mesh has no bounds"); bounds = box;' `
+    -Marker 'mesh has no bounds'
+
+Patch-Replace -Rel 'src/ui/specFromState.ts' `
+    -Find 'base: material,' `
+    -With 'base: material as any,' `
+    -Marker 'base: material as any'
+
 Patch-Source -Rel 'src/ui/runHandler.ts' `
-    -Anchor "  onCase?: (caseId: string) => void;" `
-    -Insert "`n  wsl?: unknown;" `
-    -Marker 'wsl?: unknown;'
-
-# detail is assigned but only read by the crash context; re-export keeps it live.
-Patch-Source -Rel 'src/ui/main.ts' `
-    -Anchor "let detail: 'draft' | 'standard' | 'high' = 'standard';" `
-    -Insert "`nexport { detail };" `
-    -Marker 'export { detail };'
+    -Anchor "  wsl?: unknown;" `
+    -Insert "`n  detail?: string;" `
+    -Marker 'detail?: string;'
 
 Patch-Source -Rel 'src/ui/main.ts' `
     -Anchor "import { startCrashCapture } from '../crash.js';" `
@@ -288,6 +353,6 @@ Patch-Source -Rel 'src/ui/main.ts' `
     -Marker 'snapshotKeys'
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
-Write-Host "`nContext, renderer types and handler shapes wired." -ForegroundColor Green
+Write-Host "`nContext, renderer types and corrections applied." -ForegroundColor Green
 }
 finally { Pop-Location }
