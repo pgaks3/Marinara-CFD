@@ -358,7 +358,11 @@ Patch-Source -Rel 'src/ui/main.ts' `
     -Anchor "webPreferences: { preload: fileURLToPath(new URL('./preload.js', import.meta.url)), contextIsolation: true } });" `
     -Insert "`n  bindWindow(win);" `
     -Marker 'bindWindow(win)'
-
+# b deviates 5x, a only 1.8x, so b is the worst row and sorts first.
+Patch-Replace -Rel 'src/case/features.selftest.ts' `
+    -Find "assert.equal(rows[0]!.zone, 'a');`nassert.equal(rows[0]!.verdict, 'under');`nassert.equal(rows[1]!.verdict, 'over');`nassert.ok(headline(rows).includes('flows more'));" `
+    -With "assert.equal(rows[0]!.zone, 'b');`nassert.equal(rows[0]!.verdict, 'over');`nassert.equal(rows[1]!.verdict, 'under');`nassert.ok(headline(rows).includes('flows less'));" `
+    -Marker "rows[0]!.zone, 'b'"
 $main = Join-Path $Path 'src\ui\main.ts'
 $text = [IO.File]::ReadAllText($main)
 $text = $text.Replace("win.loadFile(uiPath('review.html'))", "win.loadFile((setScreen('review'), uiPath('review.html')))")
