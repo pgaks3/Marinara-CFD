@@ -1,8 +1,11 @@
 #requires -Version 7.0
 <#
   BarrelCFD — additive module: crash context, renderer types, typecheck corrections,
-  end marking and the advanced tab.
+  end marking, advanced tab and barrel twist.
   Run AFTER barrelcfd-add-crash.ps1, into the same -Path.
+
+  review.ts is written whole here rather than patched: it is the last addendum, and
+  patching it from three places proved more fragile than owning it.
 #>
 [CmdletBinding()]
 param(
@@ -122,9 +125,6 @@ declare global {
 export {};
 '@
 
-# DOM.Iterable for `[...querySelectorAll()]`. noImplicitAny off because Electron
-# callback params infer from types that install later than this file is written.
-# Unused-symbol checks off: the base carries deliberate unused imports.
 Write-Source 'tsconfig.json' @'
 {
   "compilerOptions": {
@@ -232,7 +232,6 @@ function push(entry: Record<string, unknown>): void {
   if (recent.length > RECENT) recent.shift();
 }
 
-/** Keep primitives, count arrays, take the first scalars of an object. */
 function summarise(args: unknown[]): unknown {
   return args.map((a) => {
     if (a === null || typeof a !== 'object') {
@@ -300,11 +299,6 @@ Patch-Replace -Rel 'src/backend/mock.ts' `
     -With 'async init(_caseId?: string): Promise<void> { this.files.clear(); }' `
     -Marker '_caseId?'
 
-Patch-Replace -Rel 'src/ui/screens/review.ts' `
-    -Find "from '../estimate.js'" `
-    -With "from '../../case/estimate.js'" `
-    -Marker "../../case/estimate.js"
-
 Patch-Replace -Rel 'src/ui/screens/preview.ts' `
     -Find 'bounds = geo.boundingBox!;' `
     -With 'const box = geo.boundingBox; if (!box) throw new Error("mesh has no bounds"); bounds = box;' `
@@ -330,8 +324,6 @@ Patch-Replace -Rel 'src/ui/specFromState.ts' `
     -With 'brake: s.brake as any }' `
     -Marker 'brake: s.brake as any'
 
-# Selftests run through node --experimental-strip-types, which needs real .ts
-# specifiers — it does not map .js onto the source file.
 foreach ($t in @('baffles', 'features', 'verdict')) {
     Patch-Replace -Rel "src/case/$t.selftest.ts" `
         -Find ".js'" `
@@ -339,7 +331,6 @@ foreach ($t in @('baffles', 'features', 'verdict')) {
         -Marker ".ts'"
 }
 
-# b deviates 5x, a only 1.8x, so b is the worst row and sorts first.
 Patch-Replace -Rel 'src/case/features.selftest.ts' `
     -Find "assert.equal(rows[0]!.zone, 'a');`nassert.equal(rows[0]!.verdict, 'under');`nassert.equal(rows[1]!.verdict, 'over');`nassert.ok(headline(rows).includes('flows more'));" `
     -With "assert.equal(rows[0]!.zone, 'b');`nassert.equal(rows[0]!.verdict, 'over');`nassert.equal(rows[1]!.verdict, 'under');`nassert.ok(headline(rows).includes('flows less'));" `
@@ -382,10 +373,8 @@ Patch-Source -Rel 'src/ui/main.ts' `
     -Insert "`n  noteContext({ detail: s.detail, snapshotKeys: Object.keys(s), baffleCount: Array.isArray((s as any).baffles) ? (s as any).baffles.length : 0 });" `
     -Marker 'snapshotKeys'
 
-# ---------------------------------------------------------------- end marking
+# ---------------------------------------------------------------- spec side
 
-# Which end is the muzzle. Defaults to the cap end and is flipped from the
-# review screen; the spec refuses an inlet and outlet on the same end.
 Patch-Source -Rel 'src/ui/specFromState.ts' `
     -Anchor "  reflexBehindMuzzleMm?: number;" `
     -Insert "`n  ends?: { inlet: 'breech' | 'cap'; outlet: 'breech' | 'cap' };" `
@@ -401,50 +390,10 @@ Patch-Source -Rel 'src/ui/specFromState.ts' `
     -Insert "`n    ends," `
     -Marker '    ends,'
 
-# Record the mapping so the case says which geometric end is which.
 Patch-Source -Rel 'src/case/writer.ts' `
     -Anchor "  await backend.init(spec.id);" `
     -Insert "`n  const ends = spec.ends ?? { inlet: 'breech' as const, outlet: 'cap' as const };`n  await backend.writeFile('system/endMap', 'inlet ' + ends.inlet + ';\noutlet ' + ends.outlet + ';\ntwistIn ' + (spec.geometry.twistIn ?? 0) + ';\n');" `
     -Marker 'system/endMap'
-
-# The screen sends a side, not a role pair.
-Patch-Replace -Rel 'src/ui/screens/review.ts' `
-    -Find '  ends: end,' `
-    -With "  ends: end === 'front'`n    ? { inlet: 'breech' as const, outlet: 'cap' as const }`n    : { inlet: 'cap' as const, outlet: 'breech' as const }," `
-    -Marker "outlet: 'cap' as const }"
-    
-# Reset the choice on every load, and say so when the CAD names were poor.
-Patch-Source -Rel 'src/ui/screens/review.ts' `
-    -Anchor '  $(''wallMm'').value = String(m.geometry.wallMm);' `
-    -Insert "`n  end = 'front';`n  `$('endFront').classList.add('on');`n  `$('endRear').classList.remove('on');`n  preview?.setMuzzleEnd('front');`n  if (m.confidence === 'low') {`n    `$('banner').textContent = 'The CAD names were unclear — check which end the gas leaves.';`n    `$('banner').classList.remove('hid');`n  }" `
-    -Marker "end = 'front';"
-
-# ---------------------------------------------------------------- advanced tab
-
-# Advanced values override the parsed geometry; blank falls back to the model.
-Patch-Replace -Rel 'src/ui/screens/review.ts' `
-    -Find '  geometry: st.geo(),' `
-    -With "  geometry: (() => {`n    const g = st.geo();`n    if (!g) return null;`n    return {`n      ...g,`n      barrelLengthMm: Number(`$('barrelMm').value) || g.barrelLengthMm,`n      chamberLengthMm: Number(`$('chamberMm').value) || g.chamberLengthMm,`n      portRowMm: Number(`$('portRowMm').value) || g.portRowMm,`n      wallMm: Number(`$('wallMm').value) || g.wallMm,`n      twistIn: Number(`$('twistIn').value) || undefined,`n    };`n  })()," `
-    -Marker "Number(`$('barrelMm').value)"
-
-# Wall thickness is the one advanced value that can silently ruin a run.
-Patch-Replace -Rel 'src/ui/screens/review.ts' `
-    -Find '  const ready = !!st.geo() && !!$(''cart'').value && !!$(''mat'').value && s.canRun;' `
-    -With '  const wallOk = Number($(''wallMm'').value) >= 1.2;`n  const ready = !!st.geo() && !!$(''cart'').value && !!$(''mat'').value && wallOk && s.canRun;' `
-    -Marker 'wallOk'
-
-# Advanced inputs re-gate as they change.
-Patch-Replace -Rel 'src/ui/screens/review.ts' `
-    -Find "for (const id of ['type', 'cart', 'mat', 'shots', 'detail', 'insert', 'brake', 'orient', 'rpm']) {" `
-    -With "for (const id of ['type', 'cart', 'mat', 'shots', 'detail', 'insert', 'brake', 'orient', 'rpm',`n                  'barrelMm', 'chamberMm', 'portRowMm', 'wallMm', 'twistIn']) {" `
-    -Marker "'twistIn']) {"
-
-# ---------------------------------------------------------------- barrel twist
-
-Patch-Source -Rel 'src/ui/screens/review.html' `
-    -Anchor '<label class="f"><span>Wall mm</span><input id="wallMm" type="number" min="0.6" step="0.1"></label>' `
-    -Insert "`n      <label class=`"f`"><span>Twist 1:</span><input id=`"twistIn`" type=`"number`" min=`"1`" max=`"20`" step=`"0.5`" placeholder=`"7`"></label>" `
-    -Marker 'twistIn'
 
 Patch-Source -Rel 'src/case/spec.ts' `
     -Anchor "  boreMm: number;" `
@@ -455,6 +404,179 @@ Patch-Source -Rel 'src/case/validate.ts' `
     -Anchor "  const g = s.geometry;" `
     -Insert "`n  if (g.twistIn !== undefined && (g.twistIn < 1 || g.twistIn > 20)) {`n    out.push({ level: 'warn', field: 'twistIn', message: 'a twist of 1:' + g.twistIn + ' is unusual — check it' });`n  }" `
     -Marker 'is unusual'
+
+Patch-Source -Rel 'src/ui/screens/review.html' `
+    -Anchor '<label class="f"><span>Wall mm</span><input id="wallMm" type="number" min="0.6" step="0.1"></label>' `
+    -Insert "`n      <label class=`"f`"><span>Twist 1:</span><input id=`"twistIn`" type=`"number`" min=`"1`" max=`"20`" step=`"0.5`" placeholder=`"7`"></label>" `
+    -Marker 'twistIn'
+
+# ---------------------------------------------------------------- review screen
+
+Write-Source 'src/ui/screens/review.ts' @'
+import * as st from '../state.js';
+import type { UiState } from '../state.js';
+import { createPreview, type PreviewApi } from './preview.js';
+import { estimateMinutes, isLong } from '../../case/estimate.js';
+
+const $ = (id: string) => document.getElementById(id)!;
+let preview: PreviewApi | null = null;
+let end: 'front' | 'rear' = 'front';
+
+/** Advanced inputs override the parsed geometry; blank falls back to the model. */
+function geometry() {
+  const g = st.geo();
+  if (!g) return null;
+  return {
+    ...g,
+    barrelLengthMm: Number($('barrelMm').value) || g.barrelLengthMm,
+    chamberLengthMm: Number($('chamberMm').value) || g.chamberLengthMm,
+    portRowMm: Number($('portRowMm').value) || g.portRowMm,
+    wallMm: Number($('wallMm').value) || g.wallMm,
+    twistIn: Number($('twistIn').value) || undefined,
+  };
+}
+
+const snap = () => ({
+  ...st.snapshot(),
+  modelPath: $('fname').dataset.path ?? null,
+  modelName: $('fname').textContent ?? null,
+  type: $('type').value as any,
+  cartridge: $('cart').value || null,
+  material: $('mat').value as any,
+  detail: $('detail').value as any,
+  shots: Number($('shots').value),
+  subdomains: 8,
+  orientation: $('orient').value as any,
+  insert: $('insert').value || null,
+  brake: $('brake').value || null,
+  brakePlacement: 'in-can' as const,
+  wallThermal: 'cht' as const,
+  geometry: geometry(),
+  ends: end === 'front'
+    ? { inlet: 'breech' as const, outlet: 'cap' as const }
+    : { inlet: 'cap' as const, outlet: 'breech' as const },
+  burst: { shots: Number($('shots').value), roundsPerMinute: Number($('rpm').value), dwellCompression: 10, gasDecayTauS: 0.4, ambientC: 22 },
+});
+
+function gate(): void {
+  const s = st.snapshot();
+  const wallOk = Number($('wallMm').value) >= 1.2;
+  const ready = !!st.geo() && !!$('cart').value && !!$('mat').value && wallOk && s.canRun;
+  $('run').disabled = !ready;
+  $('gate').className = 'gate' + (s.banner ? ' bad' : '');
+  $('gate').textContent = s.banner
+    ?? (!st.geo() ? 'load a file to begin'
+      : !wallOk ? 'wall under 1.2 mm — it will deflect'
+      : `${estimateMinutes(snap() as any)} min`);
+}
+
+function render(): void {
+  const s: UiState = st.snapshot();
+  const q = $('queue');
+  q.innerHTML = '';
+  for (const row of s.rows) {
+    const el = document.createElement('div');
+    el.className = 'qitem';
+    el.innerHTML = `<div class="qh"><span>${row.title} <span style="color:var(--muted)">${row.subtitle}</span></span>
+      <span><button data-a="y" data-b="${row.id}">Looks right</button> <button data-a="n" data-b="${row.id}">Not a baffle</button></span></div>`;
+    if (row.expanded) {
+      const body = document.createElement('div');
+      body.className = 'qb';
+      for (const p of row.pathways) {
+        body.insertAdjacentHTML('beforeend',
+          `<div>${p.label} — ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></div>`);
+      }
+      body.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:6px">
+        <button data-a="split" data-b="${row.id}">Split</button>
+        <button data-a="merge" data-b="${row.id}">Merge picked</button></div>`);
+      el.appendChild(body);
+    }
+    q.appendChild(el);
+  }
+  gate();
+}
+
+$('queue').addEventListener('click', (ev) => {
+  const b = (ev.target as HTMLElement).closest('button') as HTMLButtonElement | null;
+  if (!b) return;
+  const id = b.dataset.b!;
+  if (b.dataset.a === 'y') { st.accept(id); render(); }
+  if (b.dataset.a === 'n') { st.reject(id); render(); }
+  if (b.dataset.a === 'merge') { st.applyMerge(); render(); }
+  if (b.dataset.a === 'split') {
+    const first = st.snapshot().rows.find(r => r.id === id)?.pathways[0];
+    if (first) { st.beginSplit(id, first.id); st.applySplit(); render(); }
+  }
+});
+
+for (const id of ['type', 'cart', 'mat', 'shots', 'detail', 'insert', 'brake', 'orient', 'rpm',
+                  'barrelMm', 'chamberMm', 'portRowMm', 'wallMm', 'twistIn']) {
+  $(id).addEventListener('change', gate);
+}
+
+$('advToggle').onclick = () => $('adv').classList.toggle('hid');
+
+for (const which of ['front', 'rear'] as const) {
+  $(which === 'front' ? 'endFront' : 'endRear').onclick = () => {
+    end = which;
+    $('endFront').classList.toggle('on', which === 'front');
+    $('endRear').classList.toggle('on', which === 'rear');
+    preview?.setMuzzleEnd(which);
+  };
+}
+$('endFront').classList.add('on');
+
+$('pick').onclick = async () => {
+  const path = await window.cfd.pickModel();
+  if (path) $('fname').dataset.path = path;
+};
+
+window.cfd.onModelLoaded((m, cell) => {
+  $('fname').textContent = m.name;
+  $('fname').dataset.path = m.path;
+  $('barrelMm').value = String(Math.round(m.geometry.barrelLengthMm));
+  $('chamberMm').value = String(Math.round(m.geometry.chamberLengthMm));
+  $('portRowMm').value = String(Math.round(m.geometry.portRowMm));
+  $('wallMm').value = String(m.geometry.wallMm);
+
+  end = 'front';
+  $('endFront').classList.add('on');
+  $('endRear').classList.remove('on');
+  if (m.confidence === 'low') {
+    $('banner').textContent = 'The CAD names were unclear — check which end the gas leaves.';
+    $('banner').classList.remove('hid');
+  }
+
+  st.load(m.baffles, cell, m.geometry);
+  preview ??= createPreview($('preview'));
+  void preview.load(m.stlUrl);
+  render();
+});
+
+window.cfd.onBanner((msg) => {
+  $('banner').textContent = msg ?? '';
+  $('banner').classList.toggle('hid', !msg);
+});
+
+$('run').onclick = async () => {
+  const s = snap();
+  if (isLong(s as any) && !confirm(`About ${estimateMinutes(s as any)} minutes. Start?`)) return;
+  $('run').disabled = true;
+  const res = await window.cfd.requestRun(s);
+  if (!res.ok) { $('gate').textContent = res.errors[0]?.message ?? 'cannot start'; $('run').disabled = false; }
+};
+
+window.cfd.listHistory().then((rows) => {
+  for (const r of rows.slice(0, 5)) {
+    const b = document.createElement('button');
+    b.textContent = `${r.modelName ?? 'run'} — ${r.verdict.title}`;
+    b.onclick = () => window.cfd.openHistory(r.caseId);
+    $('recent').appendChild(b);
+  }
+});
+
+render();
+'@
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
 Write-Host "`nContext, types, corrections, end marking and advanced tab applied." -ForegroundColor Green
