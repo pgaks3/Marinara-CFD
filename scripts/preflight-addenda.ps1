@@ -5,7 +5,8 @@
   frames. Never touches the working tree. Exit code 1 on any failure.
 
   MANIFEST.sha256 is skipped by the collision check: every addendum writes it and
-  the merge strips it, so it is never a real duplicate.
+  the merge strips it, so it is never a real duplicate. A later writer of the same
+  path is an override, not a collision — merge order makes last-wins explicit.
 #>
 [CmdletBinding()]
 param(
@@ -67,7 +68,8 @@ foreach ($f in $chain) {
             if ($rel -eq 'MANIFEST.sha256') { continue }
             if ($written.Contains($rel)) { Pass "overrides $rel in $f" }
             else { $written.Add($rel); Pass "writes $rel" }
-            
+        }
+
         $p = [regex]::Match($line, "Patch-Source -Rel '([^']+)'")
         if ($p.Success) {
             $rel = $p.Groups[1].Value
