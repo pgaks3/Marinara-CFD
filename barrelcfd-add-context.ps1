@@ -316,8 +316,8 @@ Patch-Replace -Rel 'src/ui/specFromState.ts' `
     -Marker 'base: material as any'
 
 Patch-Source -Rel 'src/ui/runHandler.ts' `
-    -Anchor "  wsl?: unknown;" `
-    -Insert "`n  detail?: string;" `
+    -Anchor "  onCase?: (caseId: string) => void;" `
+    -Insert "`n  wsl?: unknown;`n  detail?: string;" `
     -Marker 'detail?: string;'
 
 Patch-Source -Rel 'src/ui/main.ts' `
