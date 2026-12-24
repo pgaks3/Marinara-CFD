@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
   BarrelCFD — additive module: path resolution, build info, backend entry, run handler,
-  plus the config and dependency corrections the typecheck needs.
+  asset copy, plus the config and dependency corrections the typecheck needs.
   Run AFTER barrelcfd-add-provision.ps1, into the same -Path.
 #>
 [CmdletBinding()]
@@ -56,6 +56,29 @@ export const BUILD = { commit: 'dev', date: 'unknown' };
 
 Write-Source 'src/backend/index.ts' @'
 export { createBackend } from './factory.js';
+'@
+
+Write-Source 'scripts/copy-assets.mjs' @'
+#!/usr/bin/env node
+/** tsc emits only .js; the screens and the two scripts must be copied beside it. */
+import { copyFileSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+
+const pairs = [
+  ['src/ui/screens', 'dist/ui/screens', ['.html']],
+  ['src/case', 'dist/case', ['.py']],
+  ['src/provision', 'dist/provision', ['.sh']],
+];
+
+for (const [from, to, exts] of pairs) {
+  mkdirSync(to, { recursive: true });
+  const { readdirSync } = await import('node:fs');
+  for (const name of readdirSync(from)) {
+    if (!exts.some((e) => name.endsWith(e))) continue;
+    copyFileSync(path.join(from, name), path.join(to, name));
+  }
+}
+console.log('assets copied');
 '@
 
 Write-Source 'src/ui/runHandler.ts' @'
@@ -149,7 +172,6 @@ Write-Source 'tsconfig.json' @'
 }
 '@
 
-# openFraction is imported by verify.ts; it belongs with the other pathway maths.
 Patch-Source -Rel 'src/case/pathways.ts' `
     -Anchor 'export const RESOLVE_CELLS = 2;' `
     -Insert "`n`n/** Share of the plate that is open, for the sealed-disc check. */`nexport function openFraction(pathways: Pathway[], plateAreaMm2: number): number {`n  const open = pathways.filter(p => p.treatment !== 'lump').reduce((s, p) => s + p.areaMm2, 0);`n  return plateAreaMm2 > 0 ? open / plateAreaMm2 : 0;`n}" `
@@ -157,12 +179,12 @@ Patch-Source -Rel 'src/case/pathways.ts' `
 
 Push-Location $Path
 try {
-    node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.devDependencies=p.devDependencies||{};p.devDependencies.electron='^33.0.0';p.devDependencies['@types/node']='^22.7.0';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+    node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.main='dist/ui/main.js';p.devDependencies=p.devDependencies||{};p.devDependencies.electron='^33.0.0';p.devDependencies['@types/node']='^22.7.0';p.devDependencies.three='^0.169.0';p.devDependencies['@types/three']='^0.169.0';p.scripts=p.scripts||{};p.scripts.build='tsc -p tsconfig.json && node scripts/copy-assets.mjs';p.scripts.dev='npm run build && electron .';p.scripts.start='npm run build && electron .';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
     if ($LASTEXITCODE -ne 0) { throw 'package.json update failed' }
 }
 finally { Pop-Location }
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
-Write-Host "`nWiring, config and dependency corrections added." -ForegroundColor Green
+Write-Host "`nWiring, config, asset copy and scripts added." -ForegroundColor Green
 }
 finally { Pop-Location }
