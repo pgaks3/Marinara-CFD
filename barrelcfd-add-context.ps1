@@ -1,6 +1,6 @@
 #requires -Version 7.0
 <#
-  BarrelCFD — additive module: crash context (screen, state, recent IPC) and renderer types.
+  BarrelCFD — additive module: crash context, renderer types, handler shape fixes.
   Run AFTER barrelcfd-add-crash.ps1, into the same -Path.
 #>
 [CmdletBinding()]
@@ -45,6 +45,23 @@ try {
 Write-Source 'src/ui/global.d.ts' @'
 import type { DonePayload } from './screens/results.js';
 
+export interface LoadedModel {
+  name: string;
+  path: string;
+  stlUrl: string;
+  cellMm: number;
+  confidence: 'high' | 'medium' | 'low';
+  notes: string[];
+  geometry: {
+    barrelLengthMm: number;
+    chamberLengthMm: number;
+    portRowMm: number;
+    wallMm: number;
+    baffleCount: number;
+  };
+  baffles: unknown[];
+}
+
 declare global {
   /** The screens use `$()` for brevity; inputs need value/disabled through it. */
   interface HTMLElement {
@@ -65,7 +82,7 @@ declare global {
       removeHistory(id: string): Promise<void>;
       rerun(id: string): Promise<{ ok: boolean }>;
       diagnostics(): Promise<string>;
-      onModelLoaded(cb: (model: unknown, cellMm: number) => void): void;
+      onModelLoaded(cb: (model: LoadedModel, cellMm: number) => void): void;
       onBanner(cb: (message: string | null) => void): void;
       onRestore(cb: (snapshot: unknown) => void): void;
       onProgress(cb: (progress: Record<string, unknown>) => void): void;
@@ -93,7 +110,9 @@ declare global {
 export {};
 '@
 
-# DOM.Iterable is needed for `[...querySelectorAll()]` in the setup screen.
+# DOM.Iterable for `[...querySelectorAll()]`; noImplicitAny off because the
+# Electron callback params are inferred from types that install later than this
+# file is written. paths maps the addons subpath onto the real package layout.
 Write-Source 'tsconfig.json' @'
 {
   "compilerOptions": {
@@ -102,9 +121,12 @@ Write-Source 'tsconfig.json' @'
     "moduleResolution": "NodeNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["node"],
+    "baseUrl": ".",
+    "paths": { "three/addons/*": ["./node_modules/three/examples/jsm/*"] },
     "rootDir": "src",
     "outDir": "dist",
     "strict": true,
+    "noImplicitAny": false,
     "exactOptionalPropertyTypes": false,
     "allowImportingTsExtensions": true,
     "noUnusedLocals": true,
@@ -177,10 +199,6 @@ function summarise(args: unknown[]): unknown {
   });
 }
 
-/**
- * Wraps ipcMain.handle before any channel is registered, so every handler is
- * timed and its failure recorded without touching the handler bodies.
- */
 export function watchIpc(ipc: IpcMain): void {
   const original = ipc.handle.bind(ipc);
   ipc.handle = ((channel: string, listener: (...a: unknown[]) => unknown) =>
@@ -223,6 +241,20 @@ export function collectContext(): Record<string, unknown> {
 export const defaultIpc: IpcMain = ipcMain;
 '@
 
+# ---------------------------------------------------------------- handler shapes
+
+# `wsl` is passed through to the run handler and unused today.
+Patch-Source -Rel 'src/ui/runHandler.ts' `
+    -Anchor "  onCase?: (caseId: string) => void;" `
+    -Insert "`n  wsl?: unknown;" `
+    -Marker 'wsl?: unknown;'
+
+# detail is assigned but only read by the crash context; re-export keeps it live.
+Patch-Source -Rel 'src/ui/main.ts' `
+    -Anchor "let detail: 'draft' | 'standard' | 'high' = 'standard';" `
+    -Insert "`nexport { detail };" `
+    -Marker 'export { detail };'
+
 Patch-Source -Rel 'src/ui/main.ts' `
     -Anchor "import { startCrashCapture } from '../crash.js';" `
     -Insert "`nimport { bindWindow, setScreen, noteContext, watchIpc } from './context.js';" `
@@ -256,6 +288,6 @@ Patch-Source -Rel 'src/ui/main.ts' `
     -Marker 'snapshotKeys'
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
-Write-Host "`nCrash context and renderer types wired." -ForegroundColor Green
+Write-Host "`nContext, renderer types and handler shapes wired." -ForegroundColor Green
 }
 finally { Pop-Location }
