@@ -20,6 +20,7 @@ $Base = 'barrelcfd-bootstrap.ps1'
 $Addenda = @(
     'barrelcfd-add-baffles.ps1'
     'barrelcfd-add-features.ps1'
+    'barrelcfd-add-case.ps1'
     'barrelcfd-add-ui.ps1'
     'barrelcfd-add-provision.ps1'
     'barrelcfd-add-wiring.ps1'
