@@ -330,7 +330,14 @@ Patch-Replace -Rel 'src/ui/specFromState.ts' `
     -With 'brake: s.brake as any }' `
     -Marker 'brake: s.brake as any'
 
-
+# Selftests run through node --experimental-strip-types, which needs real .ts
+# specifiers — it does not map .js onto the source file.
+foreach ($t in @('baffles', 'features', 'verdict')) {
+    Patch-Replace -Rel "src/case/$t.selftest.ts" `
+        -Find ".js'" `
+        -With ".ts'" `
+        -Marker ".ts'"
+}
 
 Patch-Source -Rel 'src/ui/runHandler.ts' `
     -Anchor "  onCase?: (caseId: string) => void;" `
