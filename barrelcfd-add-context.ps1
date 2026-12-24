@@ -302,18 +302,35 @@ Patch-Replace -Rel 'src/backend/mock.ts' `
 
 Patch-Replace -Rel 'src/ui/screens/review.ts' `
     -Find "from '../estimate.js'" `
-    -With "from '../case/estimate.js'" `
-    -Marker "../case/estimate.js"
+    -With "from '../../case/estimate.js'" `
+    -Marker "../../case/estimate.js"
 
 Patch-Replace -Rel 'src/ui/screens/preview.ts' `
     -Find 'bounds = geo.boundingBox!;' `
     -With 'const box = geo.boundingBox; if (!box) throw new Error("mesh has no bounds"); bounds = box;' `
     -Marker 'mesh has no bounds'
 
+Patch-Replace -Rel 'src/ui/screens/preview.ts' `
+    -Find "      const size = bounds.getSize(new THREE.Vector3()).length();`n      camera.position.set(size * 0.7, size * 0.5, size * 0.9);`n      controls.target.copy(bounds.getCenter(new THREE.Vector3()));" `
+    -With "      const size = box.getSize(new THREE.Vector3()).length();`n      camera.position.set(size * 0.7, size * 0.5, size * 0.9);`n      controls.target.copy(box.getCenter(new THREE.Vector3()));" `
+    -Marker 'box.getCenter'
+
 Patch-Replace -Rel 'src/ui/specFromState.ts' `
     -Find 'base: material,' `
     -With 'base: material as any,' `
     -Marker 'base: material as any'
+
+Patch-Replace -Rel 'src/ui/specFromState.ts' `
+    -Find 'insert: s.insert }' `
+    -With 'insert: s.insert as any }' `
+    -Marker 'insert: s.insert as any'
+
+Patch-Replace -Rel 'src/ui/specFromState.ts' `
+    -Find 'brake: s.brake }' `
+    -With 'brake: s.brake as any }' `
+    -Marker 'brake: s.brake as any'
+
+
 
 Patch-Source -Rel 'src/ui/runHandler.ts' `
     -Anchor "  onCase?: (caseId: string) => void;" `
