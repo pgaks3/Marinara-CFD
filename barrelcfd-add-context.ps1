@@ -1,6 +1,6 @@
 #requires -Version 7.0
 <#
-  BarrelCFD — additive module: crash context (screen, state, recent IPC).
+  BarrelCFD — additive module: crash context (screen, state, recent IPC) and renderer types.
   Run AFTER barrelcfd-add-crash.ps1, into the same -Path.
 #>
 [CmdletBinding()]
@@ -39,6 +39,84 @@ function Patch-Source {
 
 Push-Location $Path
 try {
+
+# ---------------------------------------------------------------- renderer types
+
+Write-Source 'src/ui/global.d.ts' @'
+import type { DonePayload } from './screens/results.js';
+
+declare global {
+  /** The screens use `$()` for brevity; inputs need value/disabled through it. */
+  interface HTMLElement {
+    value: string;
+    disabled: boolean;
+  }
+
+  interface Window {
+    cfd: {
+      pickModel(): Promise<string | null>;
+      requestRun(snapshot: unknown): Promise<{ ok: boolean; errors: { message: string }[] }>;
+      cancel(): Promise<void>;
+      preflight(): Promise<unknown>;
+      begin(): Promise<{ ok: boolean }>;
+      historyPayload(): Promise<DonePayload | null>;
+      listHistory(): Promise<{ caseId: string; modelName: string | null; verdict: { title: string } }[]>;
+      openHistory(id: string): Promise<void>;
+      removeHistory(id: string): Promise<void>;
+      rerun(id: string): Promise<{ ok: boolean }>;
+      diagnostics(): Promise<string>;
+      onModelLoaded(cb: (model: unknown, cellMm: number) => void): void;
+      onBanner(cb: (message: string | null) => void): void;
+      onRestore(cb: (snapshot: unknown) => void): void;
+      onProgress(cb: (progress: Record<string, unknown>) => void): void;
+      onLog(cb: (line: string) => void): void;
+      onDone(cb: (payload: DonePayload) => void): void;
+      onRunErrors(cb: (errors: { message: string }[]) => void): void;
+      onHelpDone(cb: (message: string) => void): void;
+    };
+    setup: {
+      start(): Promise<void>;
+      reboot(): Promise<void>;
+      finish(): void;
+      uninstall(): Promise<unknown>;
+      diagnostics(): Promise<string>;
+      copyDetails(text: string): Promise<void>;
+      onProgress(cb: (progress: { stage: string; message: string; percent: number }) => void): void;
+      onError(cb: (message: string, stage: string) => void): void;
+      onReboot(cb: () => void): void;
+      onResume(cb: (stage: string, reboots: number) => void): void;
+      onFailed(cb: (failure: { stage: string; message: string; detail: string; next: string }) => void): void;
+    };
+  }
+}
+
+export {};
+'@
+
+# DOM.Iterable is needed for `[...querySelectorAll()]` in the setup screen.
+Write-Source 'tsconfig.json' @'
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["node"],
+    "rootDir": "src",
+    "outDir": "dist",
+    "strict": true,
+    "exactOptionalPropertyTypes": false,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "sourceMap": true,
+    "declaration": false
+  },
+  "include": ["src/**/*.ts"]
+}
+'@
 
 # ---------------------------------------------------------------- crash context
 
@@ -178,6 +256,6 @@ Patch-Source -Rel 'src/ui/main.ts' `
     -Marker 'snapshotKeys'
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
-Write-Host "`nCrash context wired." -ForegroundColor Green
+Write-Host "`nCrash context and renderer types wired." -ForegroundColor Green
 }
 finally { Pop-Location }
