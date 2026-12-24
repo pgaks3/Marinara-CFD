@@ -27,16 +27,6 @@ function Write-Source {
     Write-Host "  write $Rel"
 }
 
-function Patch-Source {
-    param([Parameter(Mandatory)][string]$Rel, [Parameter(Mandatory)][string]$Anchor, [Parameter(Mandatory)][string]$Insert, [Parameter(Mandatory)][string]$Marker)
-    $full = Join-Path $Path $Rel
-    $text = [IO.File]::ReadAllText($full)
-    if ($text.Contains($Marker)) { Write-Host "  patched $Rel (already)"; return }
-    if (-not $text.Contains($Anchor)) { throw "patch anchor missing in ${Rel}: $Anchor" }
-    [IO.File]::WriteAllText($full, $text.Replace($Anchor, $Anchor + $Insert), $Utf8)
-    Write-Host "  patched $Rel"
-}
-
 Push-Location $Path
 try {
 
@@ -185,7 +175,7 @@ export function validateSpec(s: CaseSpec): Issue[] {
   }
 
   const base = MATERIALS[s.materials.base];
-  if (base?.family === 'filament' && s.peakC() > base.hdt * 0.9) {
+  if (base?.family === 'filament' && s.burst.ambientC + 250 > base.hdt * 0.9) {
     out.push({ level: 'warn', field: 'materials.base', message: `${base.name} softens near ${base.hdt} °C — consider an insert` });
   }
 
@@ -242,7 +232,7 @@ export async function writeCase(backend: Backend, spec: CaseSpec): Promise<void>
         '        type surfaceFieldValue;',
         '        libs ("libfieldFunctionObjects.so");',
         '        fields (phi);',
-        `        regionType faceZone;`,
+        '        regionType faceZone;',
         `        name ${sanitise(b.baffleId + '_' + p.id)};`,
         '        operation sum;',
         '    }',
@@ -335,7 +325,7 @@ export interface BurstOptions {
 }
 
 /** Gas decays exponentially between shots; dwell is compressed so 60 rpm is tractable. */
-export function decayField<T extends number>(value: T, dtS: number, tauS: number): number {
+export function decayField(value: number, dtS: number, tauS: number): number {
   return value * Math.exp(-dtS / Math.max(1e-6, tauS));
 }
 
@@ -375,11 +365,6 @@ export async function burstRun(be: Backend, spec: CaseSpec, opts: BurstOptions =
   return results;
 }
 '@
-
-Patch-Source -Rel 'src/ui/screens/review.ts' `
-    -Anchor "import { estimateMinutes, isLong } from '../estimate.js';" `
-    -Insert "`nimport { estimateMinutes as estimateMinutes, isLong as isLong } from '../case/estimate.js';" `
-    -Marker "../case/estimate.js"
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
 Write-Host "`nCase spec, materials, validation, writer and burst loop added." -ForegroundColor Green
