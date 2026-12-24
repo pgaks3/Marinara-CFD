@@ -155,8 +155,12 @@ Patch-Source -Rel 'src/case/pathways.ts' `
     -Insert "`n`n/** Share of the plate that is open, for the sealed-disc check. */`nexport function openFraction(pathways: Pathway[], plateAreaMm2: number): number {`n  const open = pathways.filter(p => p.treatment !== 'lump').reduce((s, p) => s + p.areaMm2, 0);`n  return plateAreaMm2 > 0 ? open / plateAreaMm2 : 0;`n}" `
     -Marker 'export function openFraction'
 
-node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.devDependencies=p.devDependencies||{};p.devDependencies.electron='^33.0.0';p.devDependencies['@types/node']='^22.7.0';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
-if ($LASTEXITCODE -ne 0) { throw 'package.json update failed' }
+Push-Location $Path
+try {
+    node -e "const fs=require('fs');const p=JSON.parse(fs.readFileSync('package.json','utf8'));p.devDependencies=p.devDependencies||{};p.devDependencies.electron='^33.0.0';p.devDependencies['@types/node']='^22.7.0';fs.writeFileSync('package.json',JSON.stringify(p,null,2)+'\n')"
+    if ($LASTEXITCODE -ne 0) { throw 'package.json update failed' }
+}
+finally { Pop-Location }
 
 Write-Source 'MANIFEST.sha256' ($Manifest -join "`n")
 Write-Host "`nWiring, config and dependency corrections added." -ForegroundColor Green
