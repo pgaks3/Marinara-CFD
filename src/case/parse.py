@@ -53,6 +53,10 @@ def infer_baffles(faces):
     if span <= 0:
         return []
 
+    others = [a for a in range(3) if a != axis]
+    widest = max(f['area'] for f in faces) or 1.0
+    reach = [max(f['bbox'][a + 3] for f in faces) - min(f['bbox'][a] for f in faces) for a in others]
+
     plates = []
     for f in faces:
         if f['role'] in ('breech', 'cap', 'baffle'):
@@ -63,7 +67,10 @@ def infer_baffles(faces):
         mid = (f['bbox'][axis] + f['bbox'][axis + 3]) / 2
         if mid <= lo + span * 0.02 or mid >= hi - span * 0.02:
             continue
-        if f['area'] < 1.0:
+        # A plate is a large disc; thread flanks are slivers that fail both tests.
+        if f['area'] < widest * 0.15:
+            continue
+        if any((f['bbox'][a + 3] - f['bbox'][a]) < reach[k] * 0.5 for k, a in enumerate(others)):
             continue
         plates.append(f)
 
