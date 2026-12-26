@@ -5,6 +5,7 @@ let done = false;
 
 function render(p: DonePayload): void {
   done = true;
+  document.title = 'BarrelCFD results';
   $('title').textContent = p.cancelled ? 'Stopped early' : 'Results';
   $('phase').textContent = p.cancelled ? 'stopped early' : 'finished';
   $('cancel').textContent = 'Back';

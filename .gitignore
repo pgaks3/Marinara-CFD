@@ -8,3 +8,4 @@ out/
 *.tar.gz
 .vscode/*
 !.vscode/extensions.json
+release/

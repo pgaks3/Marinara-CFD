@@ -13,17 +13,44 @@
     "selftest": "node --experimental-strip-types src/backend/selftest.ts",
     "dev": "npm run build && electron .",
     "start": "npm run build && electron .",
-    "icon": "node scripts/make-icon.mjs"
+    "icon": "node scripts/make-icon.mjs",
+    "dist": "npm run build && electron-builder --win"
   },
   "devDependencies": {
     "@types/node": "^22.7.0",
     "@types/three": "^0.169.0",
     "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "three": "^0.169.0",
     "typescript": "^5.6.0"
   },
   "allowScripts": {
     "electron@45.8.2": true
   },
-  "main": "dist/ui/main.js"
+  "main": "dist/ui/main.js",
+  "author": "pgaks3",
+  "build": {
+    "appId": "ai.barrelcfd.app",
+    "productName": "BarrelCFD",
+    "directories": {
+      "output": "release",
+      "buildResources": "installer"
+    },
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "installer/barrelcfd.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "artifactName": "${productName}-Setup-${version}.${ext}"
+    }
+  }
 }

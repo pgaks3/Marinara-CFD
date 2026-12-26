@@ -1,8 +1,8 @@
-import { app } from 'electron';
 import path from 'node:path';
+import { app } from 'electron';
 
-/** Packaged reads from resources; dev reads from dist, which is where assets land. */
-const root = app.isPackaged ? process.resourcesPath : path.join(app.getAppPath(), 'dist');
+/** Reads resolve inside the app directory; asar is transparent to fs and loadFile. */
+const root = path.join(app.getAppPath(), 'dist');
 
 export const uiPath = (file: string): string => path.join(root, 'ui', 'screens', file);
 export const assetPath = (rel: string): string => path.join(root, rel);
