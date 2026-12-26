@@ -37,7 +37,9 @@
     },
     "files": [
       "dist/**/*",
-      "package.json"
+      "package.json",
+      "node_modules/**/*",
+      "installer/barrelcfd-256.png"
     ],
     "win": {
       "target": [
