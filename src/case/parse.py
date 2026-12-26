@@ -27,6 +27,21 @@ def classify(name):
         return 'baffle', 'high'
     return 'unknown', 'low'
 
+def infer_ends(faces):
+    """No usable names: the extreme faces of the longest axis are the ends."""
+    if len(faces) < 2:
+        return False
+    axis = max(range(3), key=lambda a: max(f['bbox'][a] for f in faces) - min(f['bbox'][a] for f in faces))
+    lo = min(faces, key=lambda f: f['bbox'][axis])
+    hi = max(faces, key=lambda f: f['bbox'][axis + 3])
+    if lo['role'] == 'unknown':
+        lo['role'] = 'breech'
+        lo['confidence'] = 'low'
+    if hi['role'] == 'unknown':
+        hi['role'] = 'cap'
+        hi['confidence'] = 'low'
+    return True
+
 def main(path):
     gmsh.initialize()
     gmsh.option.setNumber('General.Terminal', 0)
@@ -49,6 +64,10 @@ def main(path):
             'area': gmsh.model.occ.getMass(2, tag),
         })
 
+    inferred = False
+    if not any(f['role'] == 'breech' for f in faces) or not any(f['role'] == 'cap' for f in faces):
+        inferred = infer_ends(faces)
+
     length = max((f['bbox'][3] for f in faces), default=0) - min((f['bbox'][0] for f in faces), default=0)
     baffles = sorted({f['name'] for f in faces if f['role'] == 'baffle'})
 
@@ -58,6 +77,7 @@ def main(path):
         'unnamedFaces': unnamed,
         'baffleNames': baffles,
         'hasBreech': any(f['role'] == 'breech' for f in faces),
+        'inferredEnds': inferred,
         'hasCap': any(f['role'] == 'cap' for f in faces),
     }))
     gmsh.finalize()

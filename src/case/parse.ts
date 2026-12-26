@@ -37,6 +37,7 @@ export async function parseStep(backend: Backend, stepPath: string): Promise<Par
   }
 
   const notes: string[] = [];
+  if (raw.inferredEnds) notes.push('the ends were guessed from the extremes - check the direction');
   if (raw.unnamedFaces) notes.push(`${raw.unnamedFaces} faces have no name and were skipped`);
   if (!raw.baffleNames.length) notes.push('no baffle_NN faces found — the can will be modelled empty');
 
