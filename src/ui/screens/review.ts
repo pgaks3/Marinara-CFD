@@ -186,11 +186,18 @@ window.cfd.onModelLoaded((m, cell) => {
   $('endFront').classList.add('on');
   $('endRear').classList.remove('on');
   st.load(m.baffles, cell, m.geometry);
-  preview ??= createPreview($('preview'));
-  if (m.stlUrl) void preview.load(m.stlUrl).catch((e: unknown) => {
-    $('banner').textContent = `preview failed: ${(e as Error).message}`;
-    $('banner').classList.remove('hid');
-  });
+  if (m.stlUrl) {
+    $('preview').innerHTML = '';
+    preview ??= createPreview($('preview'));
+    void preview.load(m.stlUrl).catch((e: unknown) => {
+      $('banner').textContent = `preview failed: ${(e as Error).message}`;
+      $('banner').classList.remove('hid');
+    });
+  } else {
+    preview?.dispose();
+    preview = null;
+    $('preview').innerHTML = '<div style="height:100%;display:grid;place-items:center;color:var(--muted);font-size:11.5px;padding:0 18px;text-align:center">No 3D preview with the mock engine</div>';
+  }
   render();
 });
 

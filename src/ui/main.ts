@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createBackend } from '../backend/index.js';
 import { parseStep } from '../case/parse.js';
+import { explainParse } from '../case/describeParse.js';
 import { session } from './session.js';
 import { startRun, cancelRun, preflight } from './runHandler.js';
 import * as hist from './history.js';
@@ -89,7 +90,7 @@ ipcMain.handle('model:pick', async () => {
     win.webContents.send('model:loaded', { ...model, path: file, name: path.basename(file), stlUrl: '' }, model.cellMm);
     return file;
   } catch (e) {
-    win.webContents.send('review:banner', (e as Error).message);
+    win.webContents.send('review:banner', explainParse((e as Error).message));
     return null;
   }
 });
