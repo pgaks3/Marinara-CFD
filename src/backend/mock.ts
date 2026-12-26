@@ -8,6 +8,8 @@ export class MockBackend implements Backend {
   readonly caseDir = '/mock/cases/demo';
   readonly files = new Map<string, string>();
   scripts = new Map<string, Script>();
+  /** Zones the fake solver reports flow for; the caller fills these from the spec. */
+  zones: string[] = [];
 
   async probe(): Promise<ProbeResult> { return { available: true, kind: this.kind, version: 'mock' }; }
   async init(_caseId?: string): Promise<void> { this.files.clear(); }
@@ -33,6 +35,16 @@ export class MockBackend implements Backend {
       if (script) {
         const code = await script(emit);
         return { code: cancelled ? 137 : code, stdout: '', stderr: '', durationMs: Date.now() - started };
+      }
+      if (argv[0] === 'rhoCentralFoam') {
+        emit('Time = 0.0001');
+        emit('Courant Number mean: 0.01 max: 0.28');
+        this.zones.forEach((z, i) => {
+          const factor = i === 0 ? 1.9 : i === this.zones.length - 1 ? 0.4 : 1;
+          emit(`surfaceFieldValue ${z}:`);
+          emit(`    sum(phi) of phi = ${(1.2e-5 * factor).toExponential(6)}`);
+        });
+        return { code: cancelled ? 137 : 0, stdout: '', stderr: '', durationMs: Date.now() - started };
       }
       emit(`${argv[0]}: ok`);
       return { code: 0, stdout: '', stderr: '', durationMs: Date.now() - started };
