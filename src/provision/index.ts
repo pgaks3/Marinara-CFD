@@ -41,12 +41,26 @@ export async function verify(on: (s: Step) => void): Promise<void> {
     'boundary ( walls { type wall; faces ( (0 3 2 1) (4 5 6 7) (0 1 5 4) (2 3 7 6) (1 2 6 5) (0 4 7 3) ); } );',
   ].join('\n');
 
+  const control = [
+    'FoamFile { version 2.0; format ascii; class dictionary; object controlDict; }',
+    'application icoFoam;',
+    'startFrom startTime;',
+    'startTime 0;',
+    'endTime 1;',
+    'deltaT 0.001;',
+    'writeControl timeStep;',
+    'writeInterval 1;',
+  ].join('\n');
+
   const script = [
     'source /usr/lib/openfoam/openfoam2406/etc/bashrc',
     'cd /home/cfd',
-    'rm -rf verify && mkdir -p verify/constant/polyMesh && cd verify',
+    'rm -rf verify && mkdir -p verify/constant/polyMesh verify/system && cd verify',
     `cat > constant/polyMesh/blockMeshDict <<'EOF'`,
     dict,
+    'EOF',
+    `cat > system/controlDict <<'EOF'`,
+    control,
     'EOF',
     'blockMesh > log.blockMesh 2>&1 || { tail -25 log.blockMesh; exit 3; }',
     'checkMesh > log.checkMesh 2>&1 || { tail -25 log.checkMesh; exit 4; }',
