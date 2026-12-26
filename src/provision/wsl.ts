@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { promises as fs } from 'node:fs';
+import path from 'node:path';
 
 export const DISTRO = 'BarrelCFD';
 
@@ -59,9 +60,32 @@ export async function installWsl(on: (s: Step) => void): Promise<boolean> {
 
 export async function importDistro(rootfs: string, target: string, on: (s: Step) => void): Promise<void> {
   await fs.mkdir(target, { recursive: true });
+  for (const name of await fs.readdir(target)) {
+    await fs.rm(path.join(target, name), { recursive: true, force: true });
+  }
   on({ stage: 'import', message: 'Creating the engine', percent: 55 });
-  const code = await run('wsl.exe', ['--import', DISTRO, target, rootfs, '--version', '2']);
-  if (code !== 0) throw new Error(`wsl --import failed (${code})`);
+
+  const attempt = (): Promise<{ code: number; out: string }> => new Promise((resolve) => {
+    const p = spawn('wsl.exe', ['--import', DISTRO, target, rootfs, '--version', '2'], { windowsHide: true });
+    let out = '';
+    p.stdout.on('data', (d) => { out += d; });
+    p.stderr.on('data', (d) => { out += d; });
+    p.on('error', (e) => resolve({ code: -1, out: e.message }));
+    p.on('close', (code) => resolve({ code: code ?? 1, out }));
+  });
+
+  let r = await attempt();
+  if (r.code !== 0) {
+    // WSL may still be finishing its own installation; one retry covers the race.
+    on({ stage: 'import', message: 'Retrying the engine image', percent: 56 });
+    await new Promise((res) => setTimeout(res, 3000));
+    r = await attempt();
+  }
+  if (r.code !== 0) {
+    const err = new Error(`wsl --import failed (${r.code}): ${r.out.trim().slice(-300)}`) as Error & { stage?: string };
+    err.stage = 'import';
+    throw err;
+  }
 }
 
 export async function terminate(): Promise<void> {
