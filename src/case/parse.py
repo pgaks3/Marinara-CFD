@@ -42,6 +42,38 @@ def infer_ends(faces):
         hi['confidence'] = 'low'
     return True
 
+def infer_baffles(faces):
+    """No baffle names: thin faces across the bore, between the ends, are plates."""
+    if len(faces) < 3:
+        return []
+    axis = max(range(3), key=lambda a: max(f['bbox'][a] for f in faces) - min(f['bbox'][a] for f in faces))
+    lo = min(f['bbox'][axis] for f in faces)
+    hi = max(f['bbox'][axis + 3] for f in faces)
+    span = hi - lo
+    if span <= 0:
+        return []
+
+    plates = []
+    for f in faces:
+        if f['role'] in ('breech', 'cap', 'baffle'):
+            continue
+        thick = f['bbox'][axis + 3] - f['bbox'][axis]
+        if thick > span * 0.12:
+            continue
+        mid = (f['bbox'][axis] + f['bbox'][axis + 3]) / 2
+        if mid <= lo + span * 0.02 or mid >= hi - span * 0.02:
+            continue
+        if f['area'] < 1.0:
+            continue
+        plates.append(f)
+
+    plates.sort(key=lambda f: (f['bbox'][axis] + f['bbox'][axis + 3]) / 2)
+    for i, f in enumerate(plates, start=1):
+        f['role'] = 'baffle'
+        f['name'] = 'baffle_%02d' % i
+        f['confidence'] = 'low'
+    return plates
+
 def main(path):
     gmsh.initialize()
     gmsh.option.setNumber('General.Terminal', 0)
@@ -69,6 +101,10 @@ def main(path):
         inferred = infer_ends(faces)
 
     length = max((f['bbox'][3] for f in faces), default=0) - min((f['bbox'][0] for f in faces), default=0)
+    inferred_baffles = []
+    if not any(f['role'] == 'baffle' for f in faces):
+        inferred_baffles = infer_baffles(faces)
+
     baffles = sorted({f['name'] for f in faces if f['role'] == 'baffle'})
 
     print(json.dumps({
@@ -78,6 +114,7 @@ def main(path):
         'baffleNames': baffles,
         'hasBreech': any(f['role'] == 'breech' for f in faces),
         'inferredEnds': inferred,
+        'inferredBaffles': bool(inferred_baffles),
         'hasCap': any(f['role'] == 'cap' for f in faces),
     }))
     gmsh.finalize()
