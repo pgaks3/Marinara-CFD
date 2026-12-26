@@ -20,6 +20,8 @@ window.setup.onReboot(() => {
   $('go').textContent = 'Restart now';
   $('go').classList.remove('hid');
   $('go').dataset.mode = 'reboot';
+  $('fail').classList.add('hid');
+  $('details').value = '';
   percent(30);
 });
 

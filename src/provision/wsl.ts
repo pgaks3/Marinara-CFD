@@ -33,11 +33,24 @@ export async function enableFeatures(on: (s: Step) => void): Promise<boolean> {
   return false;
 }
 
+/** WSL answers --status when it is already present, so exit 1 is not always a reboot. */
+export async function wslPresent(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const p = spawn('wsl.exe', ['--status'], { windowsHide: true });
+    p.on('error', () => resolve(false));
+    p.on('close', (code) => resolve(code === 0));
+  });
+}
+
 /** Returns true when Windows needs a restart. */
 export async function installWsl(on: (s: Step) => void): Promise<boolean> {
   on({ stage: 'wsl', message: 'Installing the Linux layer', percent: 12 });
   const code = await run('wsl.exe', ['--install', '--no-distribution']);
-  if (code === 3010 || code === 1) {
+  if (code === 3010) {
+    on({ stage: 'wsl', message: 'Restart needed to finish installing WSL', percent: 15 });
+    return true;
+  }
+  if (code === 1 && !(await wslPresent())) {
     on({ stage: 'wsl', message: 'Restart needed to finish installing WSL', percent: 15 });
     return true;
   }

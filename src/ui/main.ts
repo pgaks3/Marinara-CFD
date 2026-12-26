@@ -153,8 +153,9 @@ ipcMain.handle('help:diagnostics', () => buildDiagnostics());
 ipcMain.handle('setup:diagnostics', () => buildDiagnostics());
 
 ipcMain.handle('setup:start', async () => {
-  const stage = (await readState())?.stage;
-  const reboots = await bumpReboot();
+  const state = await readState();
+  const stage = state?.stage;
+  const reboots = state?.reboots ?? 0;
   if (reboots > MAX_REBOOTS) {
     const e = explain(stage ?? 'features', `gave up after ${reboots} restarts`);
     await failState(stage ?? 'features', e.friendly, e.detail);
@@ -168,9 +169,9 @@ ipcMain.handle('setup:start', async () => {
 
     if (!['rootfs', 'import', 'provision', 'verify', 'done'].includes(stage ?? '')) {
       await saveState('features');
-      if (await enableFeatures(p => send(p.stage, p.message, p.percent))) { win.webContents.send('setup:reboot'); return; }
+      if (await enableFeatures(p => send(p.stage, p.message, p.percent))) { await bumpReboot(); win.webContents.send('setup:reboot'); return; }
       await saveState('wsl');
-      if (await installWsl(p => send(p.stage, p.message, p.percent))) { win.webContents.send('setup:reboot'); return; }
+      if (await installWsl(p => send(p.stage, p.message, p.percent))) { await bumpReboot(); win.webContents.send('setup:reboot'); return; }
     }
 
     await saveState('rootfs');
