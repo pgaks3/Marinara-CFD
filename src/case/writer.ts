@@ -102,12 +102,17 @@ export async function writeCase(backend: Backend, spec: CaseSpec): Promise<void>
     '}',
   ].join('\n'));
 
+  // Background mesh sized to the part; snappyHexMesh carves the real shape out.
+  const halfY = ((spec.geometry.boreMm + 2 * spec.geometry.wallMm) / 2000) * 1.5;
+  const halfX = (spec.geometry.barrelLengthMm / 2000) * 1.15;
+  const nx = Math.max(24, Math.round((halfX * 2) / 0.0015));
+  const ny = Math.max(10, Math.round((halfY * 2) / 0.0015));
+  const v = (x: number, y: number, z: number) => '(' + x.toFixed(5) + ' ' + y.toFixed(5) + ' ' + z.toFixed(5) + ')';
   await backend.writeFile('system/blockMeshDict', [
     header('dictionary', 'blockMeshDict'),
-    '// placeholder block; snappyHexMesh replaces the interior from the surface',
-    'vertices ( (-0.01 -0.01 -0.01) (0.01 -0.01 -0.01) (0.01 0.01 -0.01) (-0.01 0.01 -0.01)',
-    '           (-0.01 -0.01 0.01) (0.01 -0.01 0.01) (0.01 0.01 0.01) (-0.01 0.01 0.01) );',
-    'blocks ( hex (0 1 2 3 4 5 6 7) (40 40 40) simpleGrading (1 1 1) );',
+    'vertices ( ' + v(-halfX, -halfY, -halfY) + ' ' + v(halfX, -halfY, -halfY) + ' ' + v(halfX, halfY, -halfY) + ' ' + v(-halfX, halfY, -halfY),
+    '           ' + v(-halfX, -halfY, halfY) + ' ' + v(halfX, -halfY, halfY) + ' ' + v(halfX, halfY, halfY) + ' ' + v(-halfX, halfY, halfY) + ' );',
+    'blocks ( hex (0 1 2 3 4 5 6 7) (' + nx + ' ' + ny + ' ' + ny + ') simpleGrading (1 1 1) );',
     'boundary ( walls { type wall; faces ( (0 3 2 1) (4 5 6 7) (0 1 5 4) (2 3 7 6) (1 2 6 5) (0 4 7 3) ); } );',
   ].join('\n'));
 }

@@ -98,6 +98,35 @@ def infer_baffles(faces):
         f['confidence'] = 'low'
     return plates
 
+def fluid_domain(faces, axis, path='model.stl'):
+    """Cut the part out of a cylinder on the bore axis: the result is the fluid."""
+    solids = gmsh.model.getEntities(3)
+    if not solids or len(faces) < 2:
+        return None
+    others = [a for a in range(3) if a != axis]
+    lo = min(f['bbox'][axis] for f in faces)
+    hi = max(f['bbox'][axis + 3] for f in faces)
+    centre = [(min(f['bbox'][a] for f in faces) + max(f['bbox'][a + 3] for f in faces)) / 2 for a in others]
+    radius = max(max(f['bbox'][a + 3] for f in faces) - min(f['bbox'][a] for f in faces) for a in others) * 0.575
+    pad = (hi - lo) * 0.1
+    start = [0.0, 0.0, 0.0]
+    start[others[0]] = centre[0]
+    start[others[1]] = centre[1]
+    start[axis] = lo - pad
+    direction = [0.0, 0.0, 0.0]
+    direction[axis] = 1.0
+    cyl = gmsh.model.occ.addCylinder(start[0], start[1], start[2], direction[0], direction[1], direction[2], radius)
+    cut, _ = gmsh.model.occ.cut([(3, cyl)], solids, removeObject=True, removeTool=False)
+    gmsh.model.occ.synchronize()
+    if not cut:
+        return None
+    gmsh.option.setNumber('Mesh.Binary', 0)
+    gmsh.option.setNumber('Mesh.MeshSizeFromCurvature', 10)
+    gmsh.option.setNumber('Mesh.MeshSizeMax', max(0.6, (hi - lo) / 120))
+    gmsh.model.mesh.generate(2)
+    gmsh.write(path)
+    return path
+
 def main(path):
     gmsh.initialize()
     gmsh.option.setNumber('General.Terminal', 0)
@@ -124,18 +153,22 @@ def main(path):
     if not any(f['role'] == 'breech' for f in faces) or not any(f['role'] == 'cap' for f in faces):
         inferred = infer_ends(faces)
 
+    axis = max(range(3), key=lambda a: max(f['bbox'][a] for f in faces) - min(f['bbox'][a] for f in faces)) if len(faces) >= 2 else 2
+
     length = max((f['bbox'][3] for f in faces), default=0) - min((f['bbox'][0] for f in faces), default=0)
     inferred_baffles = []
     if not any(f['role'] == 'baffle' for f in faces):
         inferred_baffles = infer_baffles(faces)
 
     baffles = sorted({f['name'] for f in faces if f['role'] == 'baffle'})
+    stl = fluid_domain(faces, axis)
 
     print(json.dumps({
         'faces': faces,
         'lengthMm': round(length, 3),
         'unnamedFaces': unnamed,
         'baffleNames': baffles,
+        'stl': stl,
         'hasBreech': any(f['role'] == 'breech' for f in faces),
         'inferredEnds': inferred,
         'inferredBaffles': bool(inferred_baffles),

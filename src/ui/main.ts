@@ -94,7 +94,8 @@ ipcMain.handle('model:pick', async () => {
     await backend.writeFile('parse/parse.py', await readAsset('case/parse.py'));
     const model = await parseStep(backend, file);
     noteContext({ model: file, modelName: path.basename(file) });
-    win.webContents.send('model:loaded', { ...model, path: file, name: path.basename(file), stlUrl: '' }, model.cellMm);
+    const stlUrl = model.stlPath ? 'file:///' + backend.toHostPath(backend.caseDir + '/' + model.stlPath).replace(/\\/g, '/') : '';
+    win.webContents.send('model:loaded', { ...model, path: file, name: path.basename(file), stlUrl }, model.cellMm);
     return file;
   } catch (e) {
     win.webContents.send('review:banner', explainParse((e as Error).message));

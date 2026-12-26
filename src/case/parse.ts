@@ -15,6 +15,7 @@ export interface ParsedModel {
   confidence: 'high' | 'medium' | 'low';
   notes: string[];
   cellMm: number;
+  stlPath: string | null;
 }
 
 const CANDIDATE_CELLS = [0.4, 0.6, 0.8, 1.2];
@@ -76,5 +77,6 @@ export async function parseStep(backend: Backend, stepPath: string): Promise<Par
     confidence: raw.unnamedFaces > raw.faces.length / 2 ? 'low' : notes.length ? 'medium' : 'high',
     notes,
     cellMm: cellFor(raw.lengthMm),
+    stlPath: raw.stl ?? null,
   };
 }
