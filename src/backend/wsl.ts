@@ -111,7 +111,15 @@ export class WslBackend implements Backend {
       `cd ${shqPath(this.caseDirValue)}`,
       `exec ${shjoin(argv)}`,
     ].join('\n');
-    await this.exec(['bash', '-c', `cat > ${shqPath(path)} && chmod +x ${shqPath(path)}`], { stdin: body });
+    // exec() would call run(), which needs a wrapper: recursion. capture() does not.
+    const staged = await this.capture(
+      [this.exe, '-d', this.cfg.distro, '-u', this.cfg.user, '--',
+        'bash', '-c', `cat > ${shqPath(path)} && chmod +x ${shqPath(path)}`],
+      body,
+    );
+    if (staged.code !== 0) {
+      throw new BackendUnavailableError(this.kind, `could not stage the job script: ${staged.stderr}`);
+    }
     return path;
   }
 
@@ -185,7 +193,7 @@ export class WslBackend implements Backend {
     return this.run(argv, opts).done;
   }
 
-  private async capture(argv: string[]): Promise<CommandResult> {
+  private async capture(argv: string[], stdin?: string): Promise<CommandResult> {
     const started = Date.now();
     return new Promise((resolve, reject) => {
       const child = spawn(argv[0]!, argv.slice(1), { windowsHide: true });
@@ -194,6 +202,7 @@ export class WslBackend implements Backend {
       child.stderr.on('data', d => { stderr += d; });
       child.on('error', reject);
       child.on('close', code => resolve({ code: code ?? 1, stdout, stderr, durationMs: Date.now() - started }));
+      child.stdin.end(stdin ?? '');
     });
   }
 
