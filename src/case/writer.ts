@@ -119,10 +119,10 @@ export async function writeCase(backend: Backend, spec: CaseSpec): Promise<void>
     '           ' + v(-halfX, -halfY, halfY) + ' ' + v(halfX, -halfY, halfY) + ' ' + v(halfX, halfY, halfY) + ' ' + v(-halfX, halfY, halfY) + ' );',
     'blocks ( hex (0 1 2 3 4 5 6 7) (' + nx + ' ' + ny + ' ' + ny + ') simpleGrading (1 1 1) );',
     'boundary',
-    '{',
+    '(',
     '  inlet { type patch; faces ( (0 3 7 4) ); }',
     '  outlet { type patch; faces ( (1 5 6 2) ); }',
     '  walls { type wall; faces ( (0 1 2 3) (4 7 6 5) (0 4 5 1) (3 2 6 7) ); }',
-    '}',
+    ');',
   ].join('\n'));
 }
