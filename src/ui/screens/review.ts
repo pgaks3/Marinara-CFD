@@ -169,6 +169,9 @@ function applyRestore(s: any): void {
   end = s.ends?.outlet === 'breech' ? 'rear' : 'front';
   $('endFront').classList.toggle('on', end === 'front');
   $('endRear').classList.toggle('on', end === 'rear');
+  preview?.dispose();
+  preview = null;
+  $('preview').innerHTML = '<div style="height:100%;display:grid;place-items:center;color:var(--muted);font-size:11.5px;padding:0 18px;text-align:center">Preview is not kept with a saved run</div>';
   st.load(s.baffles, 0.8, s.geometry ?? null);
   render();
 }

@@ -198,6 +198,13 @@ ipcMain.handle('setup:start', async () => {
     }
 
     await saveState('done');
+    try {
+      const sel = await createBackend({ wsl, allowMock: !app.isPackaged });
+      backend = sel.backend;
+    } catch (e) {
+      win.webContents.send('setup:error', 'The engine installed but could not be started.', 'verify', (e as Error).message);
+      return;
+    }
     await win.loadFile((setScreen('review'), uiPath('review.html')));
   } catch (e) {
     const err = e as { message?: string; stage?: string };
