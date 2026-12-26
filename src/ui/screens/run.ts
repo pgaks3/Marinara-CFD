@@ -5,7 +5,7 @@ let done = false;
 
 function render(p: DonePayload): void {
   done = true;
-  $('title').textContent = p.verdict.title;
+  $('title').textContent = p.cancelled ? 'Stopped early' : 'Results';
   $('phase').textContent = p.cancelled ? 'stopped early' : 'finished';
   $('cancel').textContent = 'Back';
   if (p.shots) $('shot').textContent = `${p.shots} / ${p.shots}`;

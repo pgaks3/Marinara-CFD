@@ -42,7 +42,7 @@ export function verdictFor(v: VerdictInput): Verdict {
 
   const drift = Math.max(...v.results.map(r => r.drift));
   if (drift > 0.15) {
-    return { level: 'warn', title: 'Flow drifts as the can heats', detail: `Wall climbed ${(drift * 100).toFixed(0)}% across the string — hot gas is taking a different route.` };
+    return { level: 'warn', title: 'Wall climbs as the string goes on', detail: `Wall climbed ${(drift * 100).toFixed(0)}% across the string — hot gas is taking a different route.` };
   }
 
   if (v.worstAreaRatio && (v.worstAreaRatio.ratio > 1.6 || v.worstAreaRatio.ratio < 0.62)) {
