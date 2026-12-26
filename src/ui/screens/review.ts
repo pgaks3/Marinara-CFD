@@ -4,7 +4,7 @@ import { createPreview, type PreviewApi } from './preview.js';
 import { estimateMinutes, isLong } from '../../case/estimate.js';
 
 const $ = (id: string) => document.getElementById(id)!;
-if (!window.cfd) throw new Error('preload bridge missing: window.cfd is undefined â€” check that dist/ui/preload.cjs was built');
+if (!window.cfd) throw new Error('preload bridge missing: window.cfd is undefined - check that dist/ui/preload.cjs was built');
 let preview: PreviewApi | null = null;
 let end: 'front' | 'rear' = 'front';
 
@@ -39,7 +39,7 @@ function gate(): void {
   $('gate').className = 'gate' + (s.banner ? ' bad' : '');
   $('gate').textContent = s.banner
     ?? (!st.geo() ? 'load a file to begin'
-      : !wallOk ? 'wall under 1.2 mm â€” it will deflect'
+      : !wallOk ? 'wall under 1.2 mm \u2014 it will deflect'
       : `${estimateMinutes(snap() as any)} min`);
 }
 
@@ -57,7 +57,7 @@ function render(): void {
       body.className = 'qb';
       for (const p of row.pathways) {
         body.insertAdjacentHTML('beforeend',
-          `<div>${p.label} â€” ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></div>`);
+          `<div>${p.label} \u2014 ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></div>`);
       }
       body.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:6px">
         <button data-a="split" data-b="${row.id}">Split</button>
@@ -174,7 +174,7 @@ $('run').onclick = async () => {
 window.cfd.listHistory().then((rows) => {
   for (const r of rows.slice(0, 5)) {
     const b = document.createElement('button');
-    b.textContent = `${r.modelName ?? 'run'} â€” ${r.verdict.title}`;
+    b.textContent = `${r.modelName ?? 'run'} \u2014 ${r.verdict.title}`;
     b.onclick = () => window.cfd.openHistory(r.caseId);
     $('recent').appendChild(b);
   }
