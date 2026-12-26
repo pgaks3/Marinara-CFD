@@ -4,6 +4,7 @@ import { validateSpec } from '../case/validate.js';
 import { verdictFor } from '../case/verdict.js';
 import { isVerified } from '../case/verify.js';
 import { sanitise } from '../case/pathways.js';
+import { waveFrontMps } from '../case/burst.js';
 import { buildAreaReport, deadZones } from '../case/areareport.js';
 import { save as saveHistory } from './history.js';
 
@@ -79,8 +80,8 @@ export async function startRun(s: UiSnapshot, deps: RunDeps): Promise<void> {
     const { burstRun } = await import('../case/burst.js');
     const { results, flows } = await burstRun(deps.backend, spec, {
       signal: active.signal,
-      onShot: (shot: number, total: number, wallC: number) =>
-        deps.send('run:progress', { phase: 'solving', shot, shots: total, wallC, peakBar: 0, percent: 5 + (shot / total) * 85 }),
+      onShot: (shot: number, total: number, wallC: number, gasC: number) =>
+        deps.send('run:progress', { phase: 'solving', shot, shots: total, wallC, frontMps: waveFrontMps(gasC), peakBar: 0, percent: 5 + (shot / total) * 85 }),
       onLog: (line: string) => deps.send('run:log', line),
     });
 
@@ -97,6 +98,7 @@ export async function startRun(s: UiSnapshot, deps: RunDeps): Promise<void> {
       shots: spec.burst.shots,
       areaReport: rows, dead,
       wallPeakC: Math.max(...results.map(r => r.wallC), 0),
+      frontPeakMps: waveFrontMps(Math.max(...results.map(r => r.gasC), 0)),
     };
     await saveHistory(spec.id, { modelName: s.modelName, verdict, snapshot: s, payload: done });
     deps.send('run:done', done);

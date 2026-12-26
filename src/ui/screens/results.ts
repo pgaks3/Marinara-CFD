@@ -7,6 +7,7 @@ export interface DonePayload {
   areaReport: { zone: string; label?: string; areaShare: number; flowShare: number; ratio: number; verdict: string }[];
   dead: string[];
   wallPeakC: number;
+  frontPeakMps?: number;
   video?: string;
 }
 

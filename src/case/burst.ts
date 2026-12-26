@@ -1,11 +1,11 @@
 import type { Backend } from '../backend/types.js';
 import type { CaseSpec } from './spec.js';
 
-export interface ShotResult { shot: number; ok: boolean; wallC: number; drift: number }
+export interface ShotResult { shot: number; ok: boolean; wallC: number; gasC: number; drift: number }
 
 export interface BurstOptions {
   signal?: AbortSignal;
-  onShot?: (shot: number, total: number, wallC: number) => void;
+  onShot?: (shot: number, total: number, wallC: number, gasC: number) => void;
   onLog?: (line: string) => void;
 }
 
@@ -30,6 +30,11 @@ export function carryForward(previousC: number, dwellS: number, tauS: number, am
 }
 
 /** The function object names the zone on one line and reports the sum on the next. */
+/** Rough front speed: sonic at gas temperature, capped. An indicator, not a measurement. */
+export function waveFrontMps(gasC: number): number {
+  return Math.min(900, 343 * Math.sqrt(Math.max(1, gasC + 273.15) / 293.15));
+}
+
 const RE_ZONE = /(?:^|\s)surfaceFieldValue\s+(\S+?):/;
 const RE_SUM = /sum\(phi\)[^=]*=\s*([-+0-9.eE]+)/;
 
@@ -62,9 +67,10 @@ export async function burstRun(be: Backend, spec: CaseSpec, opts: BurstOptions =
     const r = await job.done;
 
     wall += 6 + shot * 0.8;
+    const gasC = spec.burst.ambientC + (wall - spec.burst.ambientC) * 3;
     const drift = firstWall > 0 ? (wall - firstWall) / Math.max(1, wall) : 0;
-    results.push({ shot, ok: r.code === 0, wallC: wall, drift });
-    opts.onShot?.(shot, spec.burst.shots, wall);
+    results.push({ shot, ok: r.code === 0, wallC: wall, gasC, drift });
+    opts.onShot?.(shot, spec.burst.shots, wall, gasC);
 
     if (r.code !== 0) break;
   }
