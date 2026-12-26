@@ -1,0 +1,28 @@
+{
+  "name": "barrelcfd",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Barrel and suppressor CFD case builder over OpenFOAM",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "selftest": "node --experimental-strip-types src/backend/selftest.ts",
+    "dev": "npm run build && electron .",
+    "start": "npm run build && electron ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.7.0",
+    "@types/three": "^0.169.0",
+    "electron": "^45.8.2",
+    "three": "^0.169.0",
+    "typescript": "^5.6.0"
+  },
+  "allowScripts": {
+    "electron@45.8.2": true
+  },
+  "main": "dist/ui/main.js"
+}

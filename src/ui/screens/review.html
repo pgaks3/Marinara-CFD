@@ -1,0 +1,63 @@
+﻿<!doctype html>
+<html><head><meta charset="utf-8"><title>BarrelCFD</title>
+<style>
+ :root{color-scheme:dark light;--bg:#1f1f1f;--card:#272727;--fg:#eee;--muted:#9aa0a8;--line:#3a3a3a;--acc:#4cc2ff;--bad:#ef4444;--warn:#f59e0b;--good:#22c55e}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px Inter,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+ header{padding:14px 18px 10px;border-bottom:1px solid var(--line)}
+ h1{font-size:15px;margin:0 0 8px} .row{display:flex;gap:10px;align-items:center}
+ button{font:inherit;font-size:12px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
+ .cols{flex:1;display:grid;grid-template-columns:1fr 300px;gap:12px;padding:12px 18px;min-height:0}
+ .left{overflow:auto} .right{display:flex;flex-direction:column;gap:8px}
+ .preview{height:220px;border:1px solid var(--line);border-radius:10px;overflow:hidden;position:relative}
+ .f{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--muted)}
+ select,input{font:inherit;font-size:12px;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--fg);width:150px}
+ .ends{display:flex;gap:6px} .ends button{flex:1} .ends button.on{border-color:var(--acc);color:var(--acc)}
+ .qitem{border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--card)}
+ .qh{display:flex;justify-content:space-between;padding:9px 11px;font-size:12px}
+ .qb{padding:0 11px 10px;font-size:11.5px;color:var(--muted)}
+ .verdict-ok{color:var(--good)} .verdict-warn{color:var(--warn)} .verdict-error{color:var(--bad)}
+ footer{border-top:1px solid var(--line);padding:10px 18px;display:flex;gap:10px;align-items:center;background:var(--card)}
+ .gate{flex:1;font-size:11px;color:var(--muted)} .gate.bad{color:var(--bad)}
+ #run{font-size:13px;padding:9px 20px;background:var(--acc);color:#00263a;border:none}
+ #run:disabled{opacity:.4}
+ .hid{display:none} .banner{margin:0 18px 8px;padding:8px 11px;border:1px solid var(--warn);border-radius:8px;font-size:11.5px;color:var(--warn)}
+ .recent{display:flex;gap:6px;padding:8px 18px 0;overflow:auto}
+</style></head><body>
+<header><h1>BarrelCFD</h1>
+  <div class="row"><button id="pick">Load STEP file</button><span id="fname" style="font-size:11px;color:var(--muted)"></span></div>
+</header>
+<div class="recent" id="recent"></div>
+<div class="banner hid" id="banner"></div>
+<div class="cols">
+  <div class="left" id="queue"></div>
+  <div class="right">
+    <div class="preview" id="preview"></div>
+    <label class="f"><span>Gas leaves at</span></label>
+    <div class="ends"><button id="endFront" data-end="front">Front end</button><button id="endRear" data-end="rear">Rear end</button></div>
+    <label class="f"><span>Type</span><select id="type"><option value="integral">Integral</option><option value="reflex">Reflex</option><option value="normal">Muzzle can</option></select></label>
+    <label class="f"><span>Cartridge</span><select id="cart"><option value="">â€”</option><option value="9x19-sub">9Ã—19 subsonic</option><option value="556-super">5.56 supersonic</option><option value="308-super">.308 supersonic</option></select></label>
+    <label class="f"><span>Material</span><select id="mat"><option value="pacf">PA-CF</option><option value="ppacf">PPA-CF</option><option value="174">17-4</option></select></label>
+    <label class="f"><span>Shots</span><input id="shots" type="number" value="10" min="1" max="60"></label>
+    <label class="f"><span>Detail</span><select id="detail"><option value="draft">Draft</option><option value="standard" selected>Standard</option><option value="high">High</option></select></label>
+    <button id="advToggle" style="margin-top:4px">Advanced</button>
+    <div id="adv" class="hid">
+      <label class="f"><span>Barrel mm</span><input id="barrelMm" type="number" min="20" step="1"></label>
+      <label class="f"><span>Chamber mm</span><input id="chamberMm" type="number" min="5" step="1"></label>
+      <label class="f"><span>Port row mm</span><input id="portRowMm" type="number" min="0" step="1"></label>
+      <label class="f"><span>Wall mm</span><input id="wallMm" type="number" min="0.6" step="0.1"></label>
+      <label class="f"><span>Twist 1:</span><input id="twistIn" type="number" min="1" max="20" step="0.5" placeholder="7"></label>
+      <label class="f"><span>Insert</span><select id="insert"><option value="">none</option><option value="316">316L</option><option value="ti">Titanium</option></select></label>
+      <label class="f"><span>Brake</span><select id="brake"><option value="">none</option><option value="174">17-4</option></select></label>
+      <label class="f"><span>Orientation</span><select id="orient"><option value="flat">Flat</option><option value="upright">Upright</option><option value="angled">Angled</option></select></label>
+      <label class="f"><span>Rate rpm</span><input id="rpm" type="number" min="10" step="10" value="60"></label>
+    </div>
+  </div>
+</div>
+<footer><span class="gate" id="gate"></span><button id="run" disabled>Run</button></footer>
+<div id="modal" class="hid"></div>
+<script type="importmap">
+{ "imports": { "three": "../../../node_modules/three/build/three.module.js", "three/addons/": "../../../node_modules/three/examples/jsm/" } }
+</script>
+<script type="module" src="./review.js"></script>
+</body></html>
+

@@ -1,0 +1,64 @@
+import type { Backend } from '../backend/types.js';
+import type { BaffleReview } from './pathways.js';
+
+export class ParseError extends Error {}
+
+export interface ParsedModel {
+  geometry: {
+    barrelLengthMm: number;
+    chamberLengthMm: number;
+    portRowMm: number;
+    wallMm: number;
+    baffleCount: number;
+  };
+  baffles: BaffleReview[];
+  confidence: 'high' | 'medium' | 'low';
+  notes: string[];
+  cellMm: number;
+}
+
+const CANDIDATE_CELLS = [0.4, 0.6, 0.8, 1.2];
+
+/** Coarse cell size from the part length; a designer never picks this. */
+function cellFor(lengthMm: number): number {
+  return CANDIDATE_CELLS.find(c => lengthMm / c <= 4000) ?? 1.2;
+}
+
+export async function parseStep(backend: Backend, stepPath: string): Promise<ParsedModel> {
+  const r = await backend.run(['python3', 'parse/parse.py', backend.translatePath(stepPath)]).done;
+  if (r.code !== 0) throw new ParseError(r.stderr.trim().split('\n').pop() || 'could not read the STEP file');
+
+  let raw: any;
+  try { raw = JSON.parse(r.stdout); }
+  catch { throw new ParseError('parser returned something that is not JSON'); }
+
+  if (!raw.hasBreech || !raw.hasCap) {
+    throw new ParseError('the file needs faces named breech_face and cap_face — one is missing');
+  }
+
+  const notes: string[] = [];
+  if (raw.unnamedFaces) notes.push(`${raw.unnamedFaces} faces have no name and were skipped`);
+  if (!raw.baffleNames.length) notes.push('no baffle_NN faces found — the can will be modelled empty');
+
+  const baffles: BaffleReview[] = raw.baffleNames.map((name: string, i: number) => ({
+    baffleId: name,
+    index: i + 1,
+    confidence: 'medium',
+    accepted: false,
+    pathways: [],
+  }));
+
+  return {
+    geometry: {
+      barrelLengthMm: raw.lengthMm,
+      chamberLengthMm: Math.min(70, raw.lengthMm * 0.25),
+      portRowMm: 12,
+      wallMm: 2.5,
+      baffleCount: baffles.length,
+    },
+    baffles,
+    confidence: raw.unnamedFaces > raw.faces.length / 2 ? 'low' : notes.length ? 'medium' : 'high',
+    notes,
+    cellMm: cellFor(raw.lengthMm),
+  };
+}

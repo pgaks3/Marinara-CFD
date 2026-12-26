@@ -1,0 +1,35 @@
+﻿<!doctype html>
+<html><head><meta charset="utf-8"><title>Setting up BarrelCFD</title>
+<style>
+ :root{color-scheme:dark;--bg:#1f1f1f;--card:#272727;--fg:#eee;--muted:#9aa0a8;--line:#3a3a3a;--acc:#4cc2ff;--bad:#ef4444;--good:#22c55e}
+ *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px Inter,system-ui,sans-serif;display:grid;place-items:center;height:100vh}
+ .box{width:520px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}
+ h1{font-size:16px;margin:0 0 6px} .sub{font-size:12px;color:var(--muted);margin-bottom:14px}
+ li{font-size:12px;color:var(--muted);margin:5px 0;list-style:none} li.ok{color:var(--good)} li.bad{color:var(--bad)}
+ .bar{height:4px;background:var(--line);border-radius:2px;overflow:hidden;margin:12px 0} .bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+ button{font:inherit;font-size:12px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer}
+ #go{background:var(--acc);color:#00263a;border:none}
+ .hid{display:none} textarea{width:100%;height:90px;font:11px ui-monospace,monospace;background:#111;color:#9aa0a8;border:1px solid var(--line);border-radius:8px}
+</style></head><body>
+<div class="box">
+  <h1 id="title">Setting up the simulation engine</h1>
+  <div class="sub" id="sub">About 4 minutes. You can leave it running.</div>
+  <ul id="steps">
+    <li data-s="check">Checking Windows features</li>
+    <li data-s="wsl">Installing the Linux layer</li>
+    <li data-s="rootfs">Downloading Ubuntu</li>
+    <li data-s="import">Creating the engine</li>
+    <li data-s="provision">Installing OpenFOAM</li>
+    <li data-s="verify">Test shot</li>
+  </ul>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="sub" id="msg"></div>
+  <div id="fail" class="hid"><textarea id="details" readonly></textarea>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button id="diag">Save diagnostics</button><button id="copy">Copy details</button>
+      <button id="uninst">Remove everything</button></div></div>
+  <div style="display:flex;gap:8px;margin-top:14px">
+    <button id="go">Start</button><button id="retry" class="hid">Try again</button><button id="quit">Quit</button></div>
+</div>
+<script type="module" src="./setup.js"></script>
+</body></html>
