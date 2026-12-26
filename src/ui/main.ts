@@ -33,13 +33,20 @@ startCrashCapture();
 watchIpc(ipcMain);
 
 async function boot(): Promise<void> {
-  const sel = await createBackend({ wsl, allowMock: !app.isPackaged });
-  backend = sel.backend;
   win = new BrowserWindow({ width: 1180, height: 840,
     icon: path.join(app.getAppPath(), 'installer', 'barrelcfd-256.png'),
     webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), contextIsolation: true } });
   bindWindow(win);
   installMenu(win);
+
+  try {
+    const sel = await createBackend({ wsl, allowMock: !app.isPackaged });
+    backend = sel.backend;
+  } catch (e) {
+    await win.loadFile((setScreen('setup'), uiPath('setup.html')));
+    win.webContents.send('setup:error', `No simulation engine yet. ${(e as Error).message}`, 'check');
+    return;
+  }
 
   const state = await readState();
   const installed = await isInstalled();
