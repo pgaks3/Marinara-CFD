@@ -106,17 +106,28 @@ $('pick').onclick = async () => {
 
 function applyRestore(s: any): void {
   if (!s?.baffles) return;
+  const set = (id: string, v: string) => { const el = document.getElementById(id); if (el) el.value = v; };
   $('fname').textContent = s.modelName ?? '';
   $('fname').dataset.path = s.modelPath ?? '';
   if (s.geometry) {
-    $('barrelMm').value = String(Math.round(s.geometry.barrelLengthMm));
-    $('chamberMm').value = String(Math.round(s.geometry.chamberLengthMm));
-    $('portRowMm').value = String(Math.round(s.geometry.portRowMm));
-    $('wallMm').value = String(s.geometry.wallMm);
+    set('barrelMm', String(Math.round(s.geometry.barrelLengthMm)));
+    set('chamberMm', String(Math.round(s.geometry.chamberLengthMm)));
+    set('portRowMm', String(Math.round(s.geometry.portRowMm)));
+    set('wallMm', String(s.geometry.wallMm));
+    if (s.geometry.twistIn) set('twistIn', String(s.geometry.twistIn));
   }
-  end = 'front';
-  $('endFront').classList.add('on');
-  $('endRear').classList.remove('on');
+  set('type', s.type ?? 'integral');
+  set('cart', s.cartridge ?? '');
+  set('mat', s.material ?? 'pacf');
+  set('detail', s.detail ?? 'standard');
+  set('shots', String(s.shots ?? 10));
+  set('insert', s.insert ?? '');
+  set('brake', s.brake ?? '');
+  set('orient', s.orientation ?? 'flat');
+  set('rpm', String(s.burst?.roundsPerMinute ?? 60));
+  end = s.ends?.outlet === 'breech' ? 'rear' : 'front';
+  $('endFront').classList.toggle('on', end === 'front');
+  $('endRear').classList.toggle('on', end === 'rear');
   st.load(s.baffles, 0.8, s.geometry ?? null);
   render();
 }
