@@ -128,6 +128,10 @@ def fluid_domain(faces, axis, path='model.stl'):
     shift[axis] = -((lo + hi) / 2)
     gmsh.model.occ.translate(cut, shift[0], shift[1], shift[2])
     gmsh.model.occ.synchronize()
+
+    # CAD is in mm; OpenFOAM works in metres.
+    gmsh.model.occ.dilate(cut, 0.0, 0.0, 0.0, 0.001, 0.001, 0.001)
+    gmsh.model.occ.synchronize()
     gmsh.option.setNumber('Mesh.Binary', 0)
     gmsh.option.setNumber('Mesh.MeshSizeFromCurvature', 10)
     gmsh.option.setNumber('Mesh.MeshSizeMax', max(0.6, (hi - lo) / 120))
