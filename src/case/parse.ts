@@ -40,13 +40,27 @@ export async function parseStep(backend: Backend, stepPath: string): Promise<Par
   if (raw.unnamedFaces) notes.push(`${raw.unnamedFaces} faces have no name and were skipped`);
   if (!raw.baffleNames.length) notes.push('no baffle_NN faces found — the can will be modelled empty');
 
+  // Every baffle starts as a plain bore hole; the designer splits it if the shape differs.
+  const NOMINAL_BORE_MM = 9;
+  const borePath = (i: number) => ({
+    id: `p${i}`,
+    kind: 'bore' as const,
+    widthMm: NOMINAL_BORE_MM,
+    areaMm2: (Math.PI / 4) * NOMINAL_BORE_MM ** 2,
+    plateThicknessMm: 1.2,
+    treatment: 'resolve' as const,
+    discharge: 'bore' as const,
+    confirmed: false,
+  });
+
   const baffles: BaffleReview[] = raw.baffleNames.map((name: string, i: number) => ({
     baffleId: name,
     index: i + 1,
     confidence: 'medium',
     accepted: false,
-    pathways: [],
+    pathways: [borePath(i + 1)],
   }));
+  notes.push('each baffle got a 9 mm bore opening â€” split it if the shape differs');
 
   return {
     geometry: {
