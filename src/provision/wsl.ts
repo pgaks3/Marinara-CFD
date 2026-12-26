@@ -85,6 +85,11 @@ export async function importDistro(rootfs: string, target: string, on: (s: Step)
     await new Promise((res) => setTimeout(res, 3000));
     r = await attempt();
   }
+  if (r.code !== 0 && /ALREADY_EXISTS/i.test(r.out)) {
+    // A registered distro whose disk went missing: drop it and try once more.
+    await run('wsl.exe', ['--unregister', DISTRO]);
+    r = await attempt();
+  }
   if (r.code !== 0) {
     const err = new Error(`wsl --import failed (${r.code}): ${r.out.trim().slice(-300)}`) as Error & { stage?: string };
     err.stage = 'import';
