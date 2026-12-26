@@ -31,7 +31,7 @@ export class WslBackend implements Backend {
   async probe(): Promise<ProbeResult> {
     try {
       const list = await this.capture([this.exe, '-l', '-q']);
-      const distros = list.stdout.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      const distros = list.stdout.replace(/\u0000/g, '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       if (!distros.includes(this.cfg.distro)) {
         return { available: false, kind: this.kind, reason: `distro ${this.cfg.distro} not registered` };
       }

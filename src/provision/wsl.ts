@@ -22,7 +22,11 @@ export async function isInstalled(): Promise<boolean> {
     let out = '';
     p.stdout.on('data', d => { out += d; });
     p.on('error', () => resolve(false));
-    p.on('close', () => resolve(out.split('\n').map(s => s.trim()).includes(DISTRO)));
+    // wsl.exe writes UTF-16LE; the NULs survive a utf8 read and break comparison.
+    p.on('close', () => {
+      const names = out.replace(/\u0000/g, '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      resolve(names.includes(DISTRO));
+    });
   });
 }
 

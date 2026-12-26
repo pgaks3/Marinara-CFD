@@ -58,6 +58,7 @@ window.setup.onFailed((f: any) => {
 $('go').onclick = () => {
   if ($('go').dataset.mode === 'reboot') return window.setup.reboot();
   $('go').classList.add('hid');
+  steps.forEach((el) => { el.className = ''; });
   void window.setup.start();
 };
 $('retry').onclick = () => { $('retry').classList.add('hid'); $('fail').classList.add('hid'); void window.setup.start(); };
