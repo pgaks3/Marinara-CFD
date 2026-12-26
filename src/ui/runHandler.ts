@@ -72,6 +72,22 @@ export async function startRun(s: UiSnapshot, deps: RunDeps): Promise<void> {
     const { writeCase } = await import('../case/writer.js');
     await writeCase(deps.backend, spec);
 
+    if (!spec.stlPath) throw new Error('no surface for this model - load the file again');
+    await deps.backend.exec(['mkdir', '-p', `${deps.backend.caseDir}/constant/triSurface`]);
+    const copied = await deps.backend.exec(['cp', deps.backend.translatePath(spec.stlPath), `${deps.backend.caseDir}/constant/triSurface/model.stl`]);
+    if (copied.code !== 0) throw new Error(`could not copy the surface: ${copied.stderr.trim()}`);
+
+    deps.send('run:progress', { phase: 'meshing the background', percent: 4 });
+    const block = await deps.backend.exec(['blockMesh'], { onStdout: (l) => deps.send('run:log', l) });
+    if (block.code !== 0) throw new Error('the background mesh failed - check the dimensions');
+
+    deps.send('run:progress', { phase: 'snapping the surface', percent: 6 });
+    const snap = await deps.backend.exec(['snappyHexMesh', '-overwrite'], { onStdout: (l) => deps.send('run:log', l) });
+    if (snap.code !== 0) throw new Error('the surface mesh failed - the part may not be closed');
+
+    deps.send('run:progress', { phase: 'checking the mesh', percent: 8 });
+    const checked = await deps.backend.exec(['checkMesh'], { onStdout: (l) => deps.send('run:log', l) });
+    if (checked.code !== 0) throw new Error('the mesh did not pass checkMesh');
     const { areas, labels } = zones(spec as unknown as ZoneSource);
     if (deps.backend.kind === 'mock') {
       (deps.backend as unknown as { zones: string[] }).zones = Object.keys(areas);

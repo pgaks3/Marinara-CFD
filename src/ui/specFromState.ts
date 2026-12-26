@@ -23,6 +23,7 @@ export interface UiSnapshot {
   baffles: BaffleReview[];
   burst: { shots: number; roundsPerMinute: number; dwellCompression: number; gasDecayTauS: number; ambientC: number };
   reflexBehindMuzzleMm?: number;
+  stlPath?: string;
   ends?: { inlet: 'breech' | 'cap'; outlet: 'breech' | 'cap' };
 }
 
@@ -71,5 +72,6 @@ export function specFromState(s: UiSnapshot): CaseSpec {
     burst: { ...s.burst, shots: s.shots },
     wallThermal: s.wallThermal,
     subdomains: s.subdomains,
+    ...(s.stlPath ? { stlPath: s.stlPath } : {}),
   };
 }

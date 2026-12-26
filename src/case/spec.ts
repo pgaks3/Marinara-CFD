@@ -8,6 +8,8 @@ export interface Geometry {
   wallMm: number;
   baffleCount: number;
   boreMm: number;
+  /** Radius of the fluid surface, mm. Sizes the background mesh. */
+  outerRadiusMm?: number;
   /** Inches per turn. Recorded in the case; the solver does not model spin yet. */
   twistIn?: number;
 }
@@ -52,5 +54,7 @@ export interface CaseSpec {
   burst: BurstPlan;
   wallThermal: 'cht' | 'adiabatic';
   subdomains: number;
+  /** Host path of the fluid surface to copy into the case. */
+  stlPath?: string;
   ends?: { inlet: 'breech' | 'cap'; outlet: 'breech' | 'cap' };
 }

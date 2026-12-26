@@ -6,6 +6,7 @@ can_outer, bore_surface. Unnamed faces are counted and lower confidence, never
 guessed silently.
 """
 import json
+import math
 import sys
 
 import gmsh
@@ -120,6 +121,13 @@ def fluid_domain(faces, axis, path='model.stl'):
     gmsh.model.occ.synchronize()
     if not cut:
         return None
+
+    shift = [0.0, 0.0, 0.0]
+    shift[others[0]] = -centre[0]
+    shift[others[1]] = -centre[1]
+    shift[axis] = -((lo + hi) / 2)
+    gmsh.model.occ.translate(cut, shift[0], shift[1], shift[2])
+    gmsh.model.occ.synchronize()
     gmsh.option.setNumber('Mesh.Binary', 0)
     gmsh.option.setNumber('Mesh.MeshSizeFromCurvature', 10)
     gmsh.option.setNumber('Mesh.MeshSizeMax', max(0.6, (hi - lo) / 120))
@@ -133,6 +141,20 @@ def main(path):
     gmsh.model.add('ingest')
     gmsh.model.occ.importShapes(path)
     gmsh.model.occ.synchronize()
+
+    ents = gmsh.model.getEntities()
+    boxes = [gmsh.model.getBoundingBox(d, t) for d, t in ents]
+    mins = [min(b[i] for b in boxes) for i in range(3)]
+    maxs = [max(b[i + 3] for b in boxes) for i in range(3)]
+    long = max(range(3), key=lambda a: maxs[a] - mins[a])
+    # OpenFOAM wants the part along x; rotate the whole model if it is not.
+    if long == 1:
+        gmsh.model.occ.rotate(ents, 0, 0, 0, 0, 0, 1, -math.pi / 2)
+        gmsh.model.occ.synchronize()
+    elif long == 2:
+        gmsh.model.occ.rotate(ents, 0, 0, 0, 0, 1, 0, math.pi / 2)
+        gmsh.model.occ.synchronize()
+
 
     faces = []
     unnamed = 0
@@ -162,6 +184,7 @@ def main(path):
 
     baffles = sorted({f['name'] for f in faces if f['role'] == 'baffle'})
     stl = fluid_domain(faces, axis)
+    radius_mm = max(max(f['bbox'][a + 3] for f in faces) - min(f['bbox'][a] for f in faces) for a in range(3) if a != axis) / 2 * 1.15
 
     print(json.dumps({
         'faces': faces,
@@ -169,6 +192,7 @@ def main(path):
         'unnamedFaces': unnamed,
         'baffleNames': baffles,
         'stl': stl,
+        'radiusMm': round(radius_mm, 3),
         'hasBreech': any(f['role'] == 'breech' for f in faces),
         'inferredEnds': inferred,
         'inferredBaffles': bool(inferred_baffles),

@@ -34,6 +34,7 @@ export function createPreview(host: HTMLElement): PreviewApi {
     new THREE.MeshBasicMaterial({ color: 0x4cc2ff }),
   );
   marker.visible = false;
+  marker.rotation.y = Math.PI / 2;
   group.add(marker);
 
   let end: 'front' | 'rear' = 'front';
@@ -43,8 +44,8 @@ export function createPreview(host: HTMLElement): PreviewApi {
     if (!bounds) return;
     const c = bounds.getCenter(new THREE.Vector3());
     const size = bounds.getSize(new THREE.Vector3());
-    marker.position.set(c.x, c.y, end === 'front' ? bounds.max.z : bounds.min.z);
-    marker.scale.setScalar(Math.max(size.x, size.y) * 0.42);
+    marker.position.set(end === 'front' ? bounds.max.x : bounds.min.x, c.y, c.z);
+    marker.scale.setScalar(Math.min(size.y, size.z) * 0.55);
   };
 
   const resize = () => {

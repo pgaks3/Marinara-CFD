@@ -24,6 +24,7 @@ const snap = () => ({
   brakePlacement: 'in-can' as const,
   wallThermal: 'cht' as const,
   geometry: st.geo(),
+  stlPath: $('fname').dataset.stl ?? null,
   baffles: st.all(),
   ends: end === 'front'
     ? { inlet: 'breech' as const, outlet: 'cap' as const }
@@ -181,6 +182,7 @@ window.cfd.onRestore(applyRestore);
 window.cfd.onModelLoaded((m, cell) => {
   $('fname').textContent = m.name;
   $('fname').dataset.path = m.path;
+  $('fname').dataset.stl = (m as any).stlHost ?? '';
   $('barrelMm').value = String(Math.round(m.geometry.barrelLengthMm));
   $('chamberMm').value = String(Math.round(m.geometry.chamberLengthMm));
   $('portRowMm').value = String(Math.round(m.geometry.portRowMm));

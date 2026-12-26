@@ -10,6 +10,7 @@ export interface ParsedModel {
     portRowMm: number;
     wallMm: number;
     baffleCount: number;
+    outerRadiusMm: number;
   };
   baffles: BaffleReview[];
   confidence: 'high' | 'medium' | 'low';
@@ -72,6 +73,7 @@ export async function parseStep(backend: Backend, stepPath: string): Promise<Par
       portRowMm: 12,
       wallMm: 2.5,
       baffleCount: baffles.length,
+      outerRadiusMm: raw.radiusMm,
     },
     baffles,
     confidence: raw.unnamedFaces > raw.faces.length / 2 ? 'low' : notes.length ? 'medium' : 'high',
