@@ -48,15 +48,22 @@ export async function verify(on: (s: Step) => void): Promise<void> {
     `cat > constant/polyMesh/blockMeshDict <<'EOF'`,
     dict,
     'EOF',
-    'blockMesh >/dev/null 2>&1 || exit 3',
-    'checkMesh >/dev/null 2>&1 || exit 4',
+    'blockMesh > log.blockMesh 2>&1 || { tail -25 log.blockMesh; exit 3; }',
+    'checkMesh > log.checkMesh 2>&1 || { tail -25 log.checkMesh; exit 4; }',
     'echo ok',
   ].join('\n');
 
   await new Promise<void>((resolve, reject) => {
     const p = spawn('wsl.exe', ['-d', DISTRO, '-u', 'cfd', '--', 'bash', '-s'], { windowsHide: true });
+    let out = '';
+    p.stdout.on('data', d => { out += d; });
+    p.stderr.on('data', d => { out += d; });
     p.stdin.end(script);
     p.on('error', e => reject(new ProvisionError(e.message, 'verify')));
-    p.on('close', code => (code === 0 ? resolve() : reject(new ProvisionError(`test shot failed (${code})`, 'verify'))));
+    p.on('close', code => {
+      if (code === 0) return resolve();
+      const tail = out.trim().split('\n').slice(-8).join(' | ');
+      reject(new ProvisionError(`test shot failed (${code}): ${tail}`, 'verify'));
+    });
   });
 }

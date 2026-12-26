@@ -206,7 +206,7 @@ ipcMain.handle('setup:start', async () => {
     const ex = where
       ? explain(where, message)
       : { friendly: 'Setup stopped unexpectedly.', detail: message, next: 'Save diagnostics and send them on.' };
-    win.webContents.send('setup:error', ex.friendly, where || 'check', `${ex.detail}` + "`n" + `${ex.next}`);
+    win.webContents.send('setup:error', ex.friendly, where || 'check', `${ex.detail}` + "\n" + `${ex.next}`);
   }
 });
 
