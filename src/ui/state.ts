@@ -55,6 +55,10 @@ export function setSplit(a: number): void {
   splitDraft = { ...splitDraft, a, b: 100 - a };
 }
 
+export function cancelSplit(): void {
+  splitDraft = null;
+}
+
 export function applySplit(): void {
   if (!splitDraft) return;
   const r = splitPathway(baffles, splitDraft.baffleId, splitDraft.pathwayId, [splitDraft.a / 100, splitDraft.b / 100]);

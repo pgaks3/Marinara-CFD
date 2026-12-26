@@ -36,8 +36,9 @@ function gate(): void {
   const wallOk = Number($('wallMm').value) >= 1.2;
   const ready = !!st.geo() && !!$('cart').value && !!$('mat').value && wallOk && s.canRun;
   $('run').disabled = !ready;
-  $('gate').className = 'gate' + (s.banner ? ' bad' : '');
-  $('gate').textContent = s.banner
+  const note = s.banner ?? s.message;
+  $('gate').className = 'gate' + (note ? ' bad' : '');
+  $('gate').textContent = note
     ?? (!st.geo() ? 'load a file to begin'
       : !wallOk ? 'wall under 1.2 mm \u2014 it will deflect'
       : `${estimateMinutes(snap() as any)} min`);
@@ -56,11 +57,24 @@ function render(): void {
       const body = document.createElement('div');
       body.className = 'qb';
       for (const p of row.pathways) {
+        const chosen = s.selection.includes(`${row.id}:${p.id}`);
+        const draft = !!s.splitDraft && s.splitDraft.baffleId === row.id && s.splitDraft.pathwayId === p.id;
         body.insertAdjacentHTML('beforeend',
-          `<div>${p.label} \u2014 ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></div>`);
+          `<div data-a="sel" data-b="${row.id}" data-c="${p.id}" style="display:flex;gap:6px;align-items:center;padding:2px 0${chosen ? ';outline:1px solid var(--acc)' : ''}">
+            <span style="flex:1">${p.label} \u2014 ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></span>
+            <button data-a="split" data-b="${row.id}" data-c="${p.id}">Split</button>
+          </div>`);
+        if (draft) {
+          body.insertAdjacentHTML('beforeend',
+            `<div style="display:flex;gap:6px;align-items:center;margin:2px 0 6px">
+              <input type="range" min="10" max="90" step="5" value="${s.splitDraft!.a}" data-a="ratio" style="width:120px">
+              <span style="color:var(--muted)">${s.splitDraft!.a} / ${s.splitDraft!.b}</span>
+              <button data-a="applySplit" data-b="${row.id}">Apply</button>
+              <button data-a="cancelSplit" data-b="${row.id}">Cancel</button>
+            </div>`);
+        }
       }
       body.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:6px">
-        <button data-a="split" data-b="${row.id}">Split</button>
         <button data-a="merge" data-b="${row.id}">Merge picked</button></div>`);
       el.appendChild(body);
     }
@@ -70,16 +84,31 @@ function render(): void {
 }
 
 $('queue').addEventListener('click', (ev) => {
-  const b = (ev.target as HTMLElement).closest('button') as HTMLButtonElement | null;
-  if (!b) return;
-  const id = b.dataset.b!;
-  if (b.dataset.a === 'y') { st.accept(id); render(); }
-  if (b.dataset.a === 'n') { st.reject(id); render(); }
-  if (b.dataset.a === 'merge') { st.applyMerge(); render(); }
-  if (b.dataset.a === 'split') {
-    const first = st.snapshot().rows.find(r => r.id === id)?.pathways[0];
-    if (first) { st.beginSplit(id, first.id); st.applySplit(); render(); }
+  const target = ev.target as HTMLElement;
+  const b = target.closest('button') as HTMLButtonElement | null;
+  if (b) {
+    const id = b.dataset.b!;
+    if (b.dataset.a === 'y') { st.accept(id); render(); }
+    if (b.dataset.a === 'n') { st.reject(id); render(); }
+    if (b.dataset.a === 'merge') { st.applyMerge(); render(); }
+    if (b.dataset.a === 'split') { st.beginSplit(id, b.dataset.c!); render(); }
+    if (b.dataset.a === 'applySplit') { st.applySplit(); render(); }
+    if (b.dataset.a === 'cancelSplit') { st.cancelSplit(); render(); }
+    return;
   }
+  const prow = target.closest('[data-a="sel"]') as HTMLElement | null;
+  if (prow) {
+    st.select(prow.dataset.b!, prow.dataset.c!, ev.ctrlKey || ev.metaKey);
+    render();
+  }
+});
+
+$('queue').addEventListener('input', (ev) => {
+  const r = ev.target as HTMLInputElement;
+  if (r.dataset.a !== 'ratio') return;
+  st.setSplit(Number(r.value));
+  const label = r.parentElement?.querySelector('span');
+  if (label) label.textContent = `${r.value} / ${100 - Number(r.value)}`;
 });
 
 for (const id of ['type', 'cart', 'mat', 'shots', 'detail', 'insert', 'brake', 'orient', 'rpm',
