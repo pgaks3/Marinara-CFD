@@ -61,6 +61,9 @@ export class WslBackend implements Backend {
   }
 
   translatePath(hostPath: string): string {
+    // Paths handed back by toHostPath are UNC; map those before drive letters.
+    const unc = /^\\\\wsl\$\\[^\\]+\\(.*)$/.exec(hostPath);
+    if (unc) return '/' + unc[1]!.replace(/\\/g, '/');
     const m = /^([A-Za-z]):[\\/](.*)$/.exec(hostPath);
     if (!m) throw new Error(`not a Windows absolute path: ${hostPath}`);
     return `/mnt/${m[1]!.toLowerCase()}/${m[2]!.replace(/\\/g, '/')}`;
