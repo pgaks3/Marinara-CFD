@@ -9,7 +9,8 @@ function render(p: DonePayload): void {
   $('phase').textContent = p.cancelled ? 'stopped early' : 'finished';
   $('cancel').textContent = 'Back';
   if (p.shots) $('shot').textContent = `${p.shots} / ${p.shots}`;
-  if (p.wallPeakC) $('wall').textContent = `${Math.round(p.wallPeakC)} °C`;
+  if (p.wallPeakC) $('wall').textContent = `${Math.round(p.wallPeakC)} \u00B0C`;
+  if (p.frontPeakMps) $('front').textContent = `${Math.round(p.frontPeakMps)} m/s`;
   renderResults($('out'), p);
 }
 
@@ -17,7 +18,8 @@ window.cfd.onProgress((p: any) => {
   if (typeof p.percent === 'number') $('fill').style.width = `${p.percent}%`;
   if (p.phase) $('phase').textContent = p.phase;
   if (p.shot) $('shot').textContent = `${p.shot} / ${p.shots}`;
-  if (p.wallC) $('wall').textContent = `${Math.round(p.wallC)} °C`;
+  if (p.wallC) $('wall').textContent = `${Math.round(p.wallC)} \u00B0C`;
+  if (p.frontMps) $('front').textContent = `${Math.round(p.frontMps)} m/s`;
   const peak = document.getElementById('peak');
   if (peak && p.peakBar) peak.textContent = `${p.peakBar.toFixed(1)} bar`;
 });
