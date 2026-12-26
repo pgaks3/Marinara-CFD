@@ -35,9 +35,10 @@ export class WslBackend implements Backend {
       if (!distros.includes(this.cfg.distro)) {
         return { available: false, kind: this.kind, reason: `distro ${this.cfg.distro} not registered` };
       }
+      // Non-interactive bash skips ~/.bashrc, so the environment is sourced here.
       const which = await this.capture([
         this.exe, '-d', this.cfg.distro, '-u', this.cfg.user, '--',
-        'bash', '-c', 'command -v rhoCentralFoam && command -v snappyHexMesh',
+        'bash', '-c', `source ${this.cfg.openfoamBashrc} >/dev/null 2>&1 && command -v rhoCentralFoam && command -v snappyHexMesh`,
       ]);
       if (which.code !== 0) {
         return { available: false, kind: this.kind, reason: 'OpenFOAM not on PATH in distro' };
