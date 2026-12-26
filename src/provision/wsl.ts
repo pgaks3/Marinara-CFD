@@ -42,15 +42,15 @@ export async function wslPresent(): Promise<boolean> {
   });
 }
 
-/** Returns true when Windows needs a restart. */
+/**
+ * Only 3010 is a real restart signal. wsl --install exits 1 both when a reboot
+ * is needed and when WSL is already present, and --status is unreliable with no
+ * distro registered, so a failure here is not fatal: import reports properly.
+ */
 export async function installWsl(on: (s: Step) => void): Promise<boolean> {
   on({ stage: 'wsl', message: 'Installing the Linux layer', percent: 12 });
   const code = await run('wsl.exe', ['--install', '--no-distribution']);
   if (code === 3010) {
-    on({ stage: 'wsl', message: 'Restart needed to finish installing WSL', percent: 15 });
-    return true;
-  }
-  if (code === 1 && !(await wslPresent())) {
     on({ stage: 'wsl', message: 'Restart needed to finish installing WSL', percent: 15 });
     return true;
   }
