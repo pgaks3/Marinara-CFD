@@ -84,6 +84,11 @@ def infer_baffles(faces):
         off = sum((((f['bbox'][a] + f['bbox'][a + 3]) / 2 - centre[k]) / (reach[k] or 1.0)) ** 2 for k, a in enumerate(others))
         if off > 0.35 ** 2:
             continue
+        # A plate fills its own outline; a thread flank is a strip that does not.
+        a0, a1 = others[0], others[1]
+        footprint = (f['bbox'][a0 + 3] - f['bbox'][a0]) * (f['bbox'][a1 + 3] - f['bbox'][a1])
+        if footprint <= 0 or f['area'] < footprint * 0.45:
+            continue
         plates.append(f)
 
     plates.sort(key=lambda f: (f['bbox'][axis] + f['bbox'][axis + 3]) / 2)
