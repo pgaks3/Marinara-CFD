@@ -35,11 +35,11 @@ window.setup.onResume((stage: string, reboots: number) => {
   $('go').classList.remove('hid');
 });
 
-window.setup.onError((message: string, stage: string) => {
+window.setup.onError((message: string, stage: string, detail: string) => {
   mark(stage, 'bad');
   $('msg').textContent = message;
   $('fail').classList.remove('hid');
-  $('details').value = `${stage}: ${message}`;
+  $('details').value = `${stage}\n${detail}`;
   $('retry').classList.remove('hid');
   $('retry').dataset.stage = stage;
 });

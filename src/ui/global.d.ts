@@ -56,7 +56,7 @@ declare global {
       diagnostics(): Promise<string>;
       copyDetails(text: string): Promise<void>;
       onProgress(cb: (progress: { stage: string; message: string; percent: number }) => void): void;
-      onError(cb: (message: string, stage: string) => void): void;
+      onError(cb: (message: string, stage: string, detail: string) => void): void;
       onReboot(cb: () => void): void;
       onResume(cb: (stage: string, reboots: number) => void): void;
       onFailed(cb: (failure: { stage: string; message: string; detail: string; next: string }) => void): void;

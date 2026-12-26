@@ -44,7 +44,7 @@ async function boot(): Promise<void> {
     backend = sel.backend;
   } catch (e) {
     await win.loadFile((setScreen('setup'), uiPath('setup.html')));
-    win.webContents.send('setup:error', `No simulation engine yet. ${(e as Error).message}`, 'check');
+    win.webContents.send('setup:error', 'No simulation engine yet. Press Start to install it.', 'check', (e as Error).message);
     return;
   }
 
