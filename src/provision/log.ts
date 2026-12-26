@@ -1,5 +1,5 @@
 import { app } from 'electron';
-import { appendFile, mkdir, stat } from 'node:fs/promises';
+import { appendFile, mkdir, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 const MAX = 512 * 1024;
@@ -10,10 +10,10 @@ export const logPath = (name: string): string => file(name);
 export async function appendLog(name: string, line: string): Promise<void> {
   const f = file(name);
   await mkdir(path.dirname(f), { recursive: true });
-  await appendFile(f, `${new Date().toISOString()} ${line}\n`);
   try {
-    if ((await stat(f)).size > MAX) await appendFile(f, '\n[truncated]\n');
-  } catch { /* ignore */ }
+    if ((await stat(f)).size > MAX) await rename(f, `${f}.1`);
+  } catch { /* first write, or nothing to rotate */ }
+  await appendFile(f, `${new Date().toISOString()} ${line}\n`);
 }
 
 export async function readLog(name: string, tailLines = 400): Promise<string> {

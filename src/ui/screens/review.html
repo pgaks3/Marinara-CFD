@@ -1,8 +1,10 @@
 ﻿<!doctype html>
-<html><head><meta charset="utf-8"><title>BarrelCFD</title>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; script-src 'self' file: 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' file: data: blob:; media-src 'self' file:; connect-src 'self' file:; font-src 'self'"><title>BarrelCFD</title>
 <style>
  :root{color-scheme:dark light;--bg:#1f1f1f;--card:#272727;--fg:#eee;--muted:#9aa0a8;--line:#3a3a3a;--acc:#4cc2ff;--bad:#ef4444;--warn:#f59e0b;--good:#22c55e}
- *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--fg);font:14px Inter,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+ *{box-sizing:border-box}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px} body{margin:0;background:var(--bg);color:var(--fg);font:14px Inter,system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
  header{padding:14px 18px 10px;border-bottom:1px solid var(--line)}
  h1{font-size:15px;margin:0 0 8px} .row{display:flex;gap:10px;align-items:center}
  button{font:inherit;font-size:12px;padding:7px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);cursor:pointer}
@@ -24,32 +26,32 @@
  .recent{display:flex;gap:6px;padding:8px 18px 0;overflow:auto}
 </style></head><body>
 <header><h1>BarrelCFD</h1>
-  <div class="row"><button id="pick">Load STEP file</button><span id="fname" style="font-size:11px;color:var(--muted)"></span></div>
+  <div class="row"><button id="pick" aria-label="Load a STEP file">Load STEP file</button><span id="fname" style="font-size:11px;color:var(--muted)"></span></div>
 </header>
 <div class="recent" id="recent"></div>
 <div class="banner hid" id="banner"></div>
 <div class="cols">
   <div class="left" id="queue"></div>
   <div class="right">
-    <div class="preview" id="preview"></div>
+    <div class="preview" id="preview" role="img" aria-label="Model preview"></div>
     <label class="f"><span>Gas leaves at</span></label>
     <div class="ends"><button id="endFront" data-end="front">Front end</button><button id="endRear" data-end="rear">Rear end</button></div>
-    <label class="f"><span>Type</span><select id="type"><option value="integral">Integral</option><option value="reflex">Reflex</option><option value="normal">Muzzle can</option></select></label>
-    <label class="f"><span>Cartridge</span><select id="cart"><option value="">&mdash;</option><option value="9x19-sub">9&times;19 subsonic</option><option value="556-super">5.56 supersonic</option><option value="308-super">.308 supersonic</option></select></label>
-    <label class="f"><span>Material</span><select id="mat"><option value="pacf">PA-CF</option><option value="ppacf">PPA-CF</option><option value="174">17-4</option></select></label>
-    <label class="f"><span>Shots</span><input id="shots" type="number" value="10" min="1" max="60"></label>
-    <label class="f"><span>Detail</span><select id="detail"><option value="draft">Draft</option><option value="standard" selected>Standard</option><option value="high">High</option></select></label>
-    <button id="advToggle" style="margin-top:4px">Advanced</button>
+    <label class="f"><span>Type</span><select id="type" aria-label="Suppressor type"><option value="integral">Integral</option><option value="reflex">Reflex</option><option value="normal">Muzzle can</option></select></label>
+    <label class="f"><span>Cartridge</span><select id="cart" aria-label="Cartridge"><option value="">&mdash;</option><option value="9x19-sub">9&times;19 subsonic</option><option value="556-super">5.56 supersonic</option><option value="308-super">.308 supersonic</option></select></label>
+    <label class="f"><span>Material</span><select id="mat" aria-label="Material"><option value="pacf">PA-CF</option><option value="ppacf">PPA-CF</option><option value="174">17-4</option></select></label>
+    <label class="f"><span>Shots</span><input id="shots" aria-label="Shots" type="number" value="10" min="1" max="60"></label>
+    <label class="f"><span>Detail</span><select id="detail" aria-label="Mesh detail"><option value="draft">Draft</option><option value="standard" selected>Standard</option><option value="high">High</option></select></label>
+    <button id="advToggle" aria-expanded="false" style="margin-top:4px">Advanced</button>
     <div id="adv" class="hid">
-      <label class="f"><span>Barrel mm</span><input id="barrelMm" type="number" min="20" step="1"></label>
-      <label class="f"><span>Chamber mm</span><input id="chamberMm" type="number" min="5" step="1"></label>
-      <label class="f"><span>Port row mm</span><input id="portRowMm" type="number" min="0" step="1"></label>
-      <label class="f"><span>Wall mm</span><input id="wallMm" type="number" min="0.6" step="0.1"></label>
-      <label class="f"><span>Twist 1:</span><input id="twistIn" type="number" min="1" max="20" step="0.5" placeholder="7"></label>
-      <label class="f"><span>Insert</span><select id="insert"><option value="">none</option><option value="316">316L</option><option value="ti">Titanium</option></select></label>
-      <label class="f"><span>Brake</span><select id="brake"><option value="">none</option><option value="174">17-4</option></select></label>
-      <label class="f"><span>Orientation</span><select id="orient"><option value="flat">Flat</option><option value="upright">Upright</option><option value="angled">Angled</option></select></label>
-      <label class="f"><span>Rate rpm</span><input id="rpm" type="number" min="10" step="10" value="60"></label>
+      <label class="f"><span>Barrel mm</span><input id="barrelMm" aria-label="Barrel length in millimetres" type="number" min="20" step="1"></label>
+      <label class="f"><span>Chamber mm</span><input id="chamberMm" aria-label="Chamber length in millimetres" type="number" min="5" step="1"></label>
+      <label class="f"><span>Port row mm</span><input id="portRowMm" aria-label="Port row distance in millimetres" type="number" min="0" step="1"></label>
+      <label class="f"><span>Wall mm</span><input id="wallMm" aria-label="Wall thickness in millimetres" type="number" min="0.6" step="0.1"></label>
+      <label class="f"><span>Twist 1:</span><input id="twistIn" aria-label="Barrel twist, inches per turn" type="number" min="1" max="20" step="0.5" placeholder="7"></label>
+      <label class="f"><span>Insert</span><select id="insert" aria-label="Blast chamber insert"><option value="">none</option><option value="316">316L</option><option value="ti">Titanium</option></select></label>
+      <label class="f"><span>Brake</span><select id="brake" aria-label="Brake material"><option value="">none</option><option value="174">17-4</option></select></label>
+      <label class="f"><span>Orientation</span><select id="orient" aria-label="Print orientation"><option value="flat">Flat</option><option value="upright">Upright</option><option value="angled">Angled</option></select></label>
+      <label class="f"><span>Rate rpm</span><input id="rpm" aria-label="Rounds per minute" type="number" min="10" step="10" value="60"></label>
     </div>
   </div>
 </div>

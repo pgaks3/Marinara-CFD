@@ -60,7 +60,7 @@ function render(): void {
         const chosen = s.selection.includes(`${row.id}:${p.id}`);
         const draft = !!s.splitDraft && s.splitDraft.baffleId === row.id && s.splitDraft.pathwayId === p.id;
         body.insertAdjacentHTML('beforeend',
-          `<div data-a="sel" data-b="${row.id}" data-c="${p.id}" style="display:flex;gap:6px;align-items:center;padding:2px 0${chosen ? ';outline:1px solid var(--acc)' : ''}">
+          `<div data-a="sel" data-b="${row.id}" data-c="${p.id}" role="button" tabindex="0" style="display:flex;gap:6px;align-items:center;padding:2px 0${chosen ? ';outline:1px solid var(--acc)' : ''}">
             <span style="flex:1">${p.label} \u2014 ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></span>
             <button data-a="split" data-b="${row.id}" data-c="${p.id}">Split</button>
           </div>`);
@@ -103,6 +103,14 @@ $('queue').addEventListener('click', (ev) => {
   }
 });
 
+$('queue').addEventListener('keydown', (ev) => {
+  const row = (ev.target as HTMLElement).closest('[data-a="sel"]') as HTMLElement | null;
+  if (!row || ev.target !== row) return;
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  ev.preventDefault();
+  st.select(row.dataset.b!, row.dataset.c!, ev.ctrlKey || ev.metaKey);
+  render();
+});
 $('queue').addEventListener('input', (ev) => {
   const r = ev.target as HTMLInputElement;
   if (r.dataset.a !== 'ratio') return;
@@ -116,7 +124,11 @@ for (const id of ['type', 'cart', 'mat', 'shots', 'detail', 'insert', 'brake', '
   $(id).addEventListener('change', gate);
 }
 
-$('advToggle').onclick = () => $('adv').classList.toggle('hid');
+$('advToggle').onclick = () => {
+  const open = $('adv').classList.toggle('hid');
+  $('advToggle').setAttribute('aria-expanded', String(!open));
+};
+
 
 for (const which of ['front', 'rear'] as const) {
   $(which === 'front' ? 'endFront' : 'endRear').onclick = () => {

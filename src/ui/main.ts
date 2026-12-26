@@ -35,6 +35,7 @@ async function boot(): Promise<void> {
   const sel = await createBackend({ wsl, allowMock: !app.isPackaged });
   backend = sel.backend;
   win = new BrowserWindow({ width: 1180, height: 840,
+    icon: path.join(app.getAppPath(), 'installer', 'barrelcfd-256.png'),
     webPreferences: { preload: fileURLToPath(new URL('./preload.cjs', import.meta.url)), contextIsolation: true } });
   bindWindow(win);
   installMenu(win);
