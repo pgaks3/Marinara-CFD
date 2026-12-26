@@ -52,6 +52,21 @@ export async function verify(on: (s: Step) => void): Promise<void> {
     'writeInterval 1;',
   ].join('\n');
 
+  const schemes = [
+    'FoamFile { version 2.0; format ascii; class dictionary; object fvSchemes; }',
+    'ddtSchemes { default steadyState; }',
+    'gradSchemes { default Gauss linear; }',
+    'divSchemes { default none; }',
+    'laplacianSchemes { default Gauss linear corrected; }',
+    'interpolationSchemes { default linear; }',
+    'snGradSchemes { default corrected; }',
+  ].join('\n');
+
+  const solution = [
+    'FoamFile { version 2.0; format ascii; class dictionary; object fvSolution; }',
+    'solvers { }',
+  ].join('\n');
+
   const script = [
     'source /usr/lib/openfoam/openfoam2406/etc/bashrc',
     'cd /home/cfd',
@@ -61,6 +76,12 @@ export async function verify(on: (s: Step) => void): Promise<void> {
     'EOF',
     `cat > system/controlDict <<'EOF'`,
     control,
+    'EOF',
+    `cat > system/fvSchemes <<'EOF'`,
+    schemes,
+    'EOF',
+    `cat > system/fvSolution <<'EOF'`,
+    solution,
     'EOF',
     'blockMesh > log.blockMesh 2>&1 || { tail -25 log.blockMesh; exit 3; }',
     'checkMesh > log.checkMesh 2>&1 || { tail -25 log.checkMesh; exit 4; }',
