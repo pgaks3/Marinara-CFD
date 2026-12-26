@@ -189,6 +189,10 @@ window.cfd.onModelLoaded((m, cell) => {
   $('endFront').classList.add('on');
   $('endRear').classList.remove('on');
   st.load(m.baffles, cell, m.geometry);
+  if (m.baffles.length === 0) {
+    $('banner').textContent = 'No baffle faces found - name them baffle_01, baffle_02 and re-export.';
+    $('banner').classList.remove('hid');
+  }
   if (m.stlUrl) {
     $('preview').innerHTML = '';
     preview ??= createPreview($('preview'));
@@ -199,7 +203,7 @@ window.cfd.onModelLoaded((m, cell) => {
   } else {
     preview?.dispose();
     preview = null;
-    $('preview').innerHTML = '<div style="height:100%;display:grid;place-items:center;color:var(--muted);font-size:11.5px;padding:0 18px;text-align:center">No 3D preview with the mock engine</div>';
+    $('preview').innerHTML = '<div style="height:100%;display:grid;place-items:center;color:var(--muted);font-size:11.5px;padding:0 18px;text-align:center">No 3D preview for this model</div>';
   }
   render();
 });
