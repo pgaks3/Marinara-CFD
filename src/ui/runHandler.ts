@@ -19,6 +19,14 @@ let active: AbortController | null = null;
 
 export interface Issue { message: string }
 
+const KIND_LABEL: Record<string, string> = {
+  bore: 'through the bore',
+  clip: 'clip at the bore',
+  scallop: 'scallop',
+  mousehole: 'mouse hole',
+  port: 'port',
+};
+
 /** Cheap checks only â€” nothing is written and no solver starts. */
 export async function preflight(s: UiSnapshot): Promise<Issue[]> {
   const issues: Issue[] = [];
@@ -34,17 +42,23 @@ export async function preflight(s: UiSnapshot): Promise<Issue[]> {
   return issues;
 }
 
-/** Zone names match what the writer emits, so measured flow lands on the right area. */
-function zoneAreas(spec: { baffles: { baffleId: string; pathways: { id: string; areaMm2: number; treatment: string }[] }[] }): Record<string, number> {
-  const out: Record<string, number> = {};
+interface ZoneSource {
+  baffles: { baffleId: string; index: number; pathways: { id: string; kind: string; areaMm2: number; treatment: string }[] }[];
+}
+
+/** Zone names match what the writer emits; labels are what the designer reads. */
+function zones(spec: ZoneSource): { areas: Record<string, number>; labels: Record<string, string> } {
+  const areas: Record<string, number> = {};
+  const labels: Record<string, string> = {};
   for (const b of spec.baffles) {
     for (const p of b.pathways) {
       if (p.treatment !== 'resolve') continue;
       const zone = sanitise(b.baffleId + '_' + p.id);
-      out[zone] = (out[zone] ?? 0) + p.areaMm2;
+      areas[zone] = (areas[zone] ?? 0) + p.areaMm2;
+      labels[zone] = `Baffle ${b.index} \u2014 ${KIND_LABEL[p.kind] ?? p.kind}`;
     }
   }
-  return out;
+  return { areas, labels };
 }
 
 export async function startRun(s: UiSnapshot, deps: RunDeps): Promise<void> {
@@ -57,7 +71,7 @@ export async function startRun(s: UiSnapshot, deps: RunDeps): Promise<void> {
     const { writeCase } = await import('../case/writer.js');
     await writeCase(deps.backend, spec);
 
-    const areas = zoneAreas(spec);
+    const { areas, labels } = zones(spec as unknown as ZoneSource);
     if (deps.backend.kind === 'mock') {
       (deps.backend as unknown as { zones: string[] }).zones = Object.keys(areas);
     }
@@ -70,18 +84,18 @@ export async function startRun(s: UiSnapshot, deps: RunDeps): Promise<void> {
       onLog: (line: string) => deps.send('run:log', line),
     });
 
-    const areaReport = buildAreaReport(areas, flows);
-    const dead = deadZones(flows);
-    const worst = areaReport[0];
+    const rows = buildAreaReport(areas, flows).map(r => ({ ...r, label: labels[r.zone] ?? r.zone }));
+    const dead = deadZones(flows).map(z => labels[z] ?? z);
+    const worst = rows[0];
     const worstAreaRatio = worst && worst.verdict !== 'tracks'
-      ? { zone: worst.zone, ratio: worst.ratio }
+      ? { zone: worst.label, ratio: worst.ratio }
       : undefined;
 
     const verdict = verdictFor({ results, spec, plannedShots: spec.burst.shots, hdtC: 180, worstAreaRatio });
     const done = {
       cancelled: false, verdict, caseId: spec.id, canRerun: true,
       shots: spec.burst.shots,
-      areaReport, dead,
+      areaReport: rows, dead,
       wallPeakC: Math.max(...results.map(r => r.wallC), 0),
     };
     await saveHistory(spec.id, { modelName: s.modelName, verdict, snapshot: s, payload: done });

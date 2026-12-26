@@ -4,7 +4,7 @@ export interface DonePayload {
   canRerun: boolean;
   shots?: number;
   verdict: { level: 'good' | 'warn' | 'bad'; title: string; detail: string };
-  areaReport: { zone: string; areaShare: number; flowShare: number; ratio: number; verdict: string }[];
+  areaReport: { zone: string; label?: string; areaShare: number; flowShare: number; ratio: number; verdict: string }[];
   dead: string[];
   wallPeakC: number;
   video?: string;
@@ -37,7 +37,7 @@ export function renderResults(root: HTMLElement, p: DonePayload): void {
   for (const r of p.areaReport ?? []) {
     const row = document.createElement('div');
     row.className = 'sub';
-    row.textContent = `${r.zone}: ${(r.flowShare * 100).toFixed(1)}% flow vs ${(r.areaShare * 100).toFixed(1)}% area — ${LABEL[r.verdict] ?? r.verdict}`;
+    row.textContent = `${r.label ?? r.zone}: ${(r.flowShare * 100).toFixed(1)}% flow vs ${(r.areaShare * 100).toFixed(1)}% area — ${LABEL[r.verdict] ?? r.verdict}`;
     root.appendChild(row);
   }
 
