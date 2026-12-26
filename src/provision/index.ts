@@ -32,11 +32,23 @@ export async function provision(on: (s: Step) => void, script: string): Promise<
 /** A real shot through checkMesh proves the stack, not just that binaries exist. */
 export async function verify(on: (s: Step) => void): Promise<void> {
   on({ stage: 'verify', message: 'Running a test shot', percent: 92 });
+  // blockMesh needs a dictionary; a stock 10 mm cube proves the toolchain end to end.
+  const dict = [
+    'FoamFile { version 2.0; format ascii; class dictionary; object blockMeshDict; }',
+    'vertices ( (-0.01 -0.01 -0.01) (0.01 -0.01 -0.01) (0.01 0.01 -0.01) (-0.01 0.01 -0.01)',
+    '           (-0.01 -0.01 0.01) (0.01 -0.01 0.01) (0.01 0.01 0.01) (-0.01 0.01 0.01) );',
+    'blocks ( hex (0 1 2 3 4 5 6 7) (10 10 10) simpleGrading (1 1 1) );',
+    'boundary ( walls { type wall; faces ( (0 3 2 1) (4 5 6 7) (0 1 5 4) (2 3 7 6) (1 2 6 5) (0 4 7 3) ); } );',
+  ].join('\n');
+
   const script = [
     'source /usr/lib/openfoam/openfoam2406/etc/bashrc',
     'cd /home/cfd',
-    'rm -rf verify && mkdir -p verify && cd verify',
-    'blockMesh -blockMesh >/dev/null 2>&1 || exit 3',
+    'rm -rf verify && mkdir -p verify/constant/polyMesh && cd verify',
+    `cat > constant/polyMesh/blockMeshDict <<'EOF'`,
+    dict,
+    'EOF',
+    'blockMesh >/dev/null 2>&1 || exit 3',
     'checkMesh >/dev/null 2>&1 || exit 4',
     'echo ok',
   ].join('\n');
