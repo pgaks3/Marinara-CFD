@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('cfd', {
   openHistory: (id: string) => ipcRenderer.invoke('history:open', id),
   removeHistory: (id: string) => ipcRenderer.invoke('history:remove', id),
   rerun: (id: string) => ipcRenderer.invoke('history:rerun', id),
+  pendingRestore: () => ipcRenderer.invoke('review:pending'),
   diagnostics: () => ipcRenderer.invoke('help:diagnostics'),
 
   onModelLoaded: (cb: (m: any, cell: number) => void) => on('model:loaded', cb),

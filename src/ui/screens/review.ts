@@ -4,7 +4,7 @@ import { createPreview, type PreviewApi } from './preview.js';
 import { estimateMinutes, isLong } from '../../case/estimate.js';
 
 const $ = (id: string) => document.getElementById(id)!;
-if (!window.cfd) throw new Error('preload bridge missing: window.cfd is undefined — check that dist/ui/preload.cjs was built');
+if (!window.cfd) throw new Error('preload bridge missing: window.cfd is undefined â€” check that dist/ui/preload.cjs was built');
 let preview: PreviewApi | null = null;
 let end: 'front' | 'rear' = 'front';
 
@@ -33,10 +33,14 @@ const snap = () => ({
 
 function gate(): void {
   const s = st.snapshot();
-  const ready = !!st.geo() && !!$('cart').value && !!$('mat').value && s.canRun;
+  const wallOk = Number($('wallMm').value) >= 1.2;
+  const ready = !!st.geo() && !!$('cart').value && !!$('mat').value && wallOk && s.canRun;
   $('run').disabled = !ready;
   $('gate').className = 'gate' + (s.banner ? ' bad' : '');
-  $('gate').textContent = s.banner ?? (st.geo() ? `${estimateMinutes(snap() as any)} min` : 'load a file to begin');
+  $('gate').textContent = s.banner
+    ?? (!st.geo() ? 'load a file to begin'
+      : !wallOk ? 'wall under 1.2 mm â€” it will deflect'
+      : `${estimateMinutes(snap() as any)} min`);
 }
 
 function render(): void {
@@ -53,7 +57,7 @@ function render(): void {
       body.className = 'qb';
       for (const p of row.pathways) {
         body.insertAdjacentHTML('beforeend',
-          `<div>${p.label} — ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></div>`);
+          `<div>${p.label} â€” ${p.widthMm.toFixed(2)} mm <span class="verdict-${p.verdict.level}">${p.verdict.message}</span></div>`);
       }
       body.insertAdjacentHTML('beforeend', `<div class="row" style="margin-top:6px">
         <button data-a="split" data-b="${row.id}">Split</button>
@@ -78,7 +82,8 @@ $('queue').addEventListener('click', (ev) => {
   }
 });
 
-for (const id of ['type', 'cart', 'mat', 'shots', 'detail', 'insert', 'brake', 'orient', 'rpm']) {
+for (const id of ['type', 'cart', 'mat', 'shots', 'detail', 'insert', 'brake', 'orient', 'rpm',
+                  'barrelMm', 'chamberMm', 'portRowMm', 'wallMm', 'twistIn']) {
   $(id).addEventListener('change', gate);
 }
 
@@ -99,21 +104,7 @@ $('pick').onclick = async () => {
   if (path) $('fname').dataset.path = path;
 };
 
-window.cfd.onModelLoaded((m, cell) => {
-  $('fname').textContent = m.name;
-  $('fname').dataset.path = m.path;
-  $('barrelMm').value = String(Math.round(m.geometry.barrelLengthMm));
-  $('chamberMm').value = String(Math.round(m.geometry.chamberLengthMm));
-  $('portRowMm').value = String(Math.round(m.geometry.portRowMm));
-  $('wallMm').value = String(m.geometry.wallMm);
-  st.load(m.baffles, cell, m.geometry);
-  preview ??= createPreview($('preview'));
-  if (m.stlUrl) void preview.load(m.stlUrl).catch((e: unknown) => {
-    $('banner').textContent = `preview failed: ${(e as Error).message}`;
-    $('banner').classList.remove('hid');
-  });
-  window.cfd.onRestore((snap) => {
-  const s = snap as any;
+function applyRestore(s: any): void {
   if (!s?.baffles) return;
   $('fname').textContent = s.modelName ?? '';
   $('fname').dataset.path = s.modelPath ?? '';
@@ -123,9 +114,31 @@ window.cfd.onModelLoaded((m, cell) => {
     $('portRowMm').value = String(Math.round(s.geometry.portRowMm));
     $('wallMm').value = String(s.geometry.wallMm);
   }
+  end = 'front';
+  $('endFront').classList.add('on');
+  $('endRear').classList.remove('on');
   st.load(s.baffles, 0.8, s.geometry ?? null);
   render();
-});
+}
+
+window.cfd.onRestore(applyRestore);
+
+window.cfd.onModelLoaded((m, cell) => {
+  $('fname').textContent = m.name;
+  $('fname').dataset.path = m.path;
+  $('barrelMm').value = String(Math.round(m.geometry.barrelLengthMm));
+  $('chamberMm').value = String(Math.round(m.geometry.chamberLengthMm));
+  $('portRowMm').value = String(Math.round(m.geometry.portRowMm));
+  $('wallMm').value = String(m.geometry.wallMm);
+  end = 'front';
+  $('endFront').classList.add('on');
+  $('endRear').classList.remove('on');
+  st.load(m.baffles, cell, m.geometry);
+  preview ??= createPreview($('preview'));
+  if (m.stlUrl) void preview.load(m.stlUrl).catch((e: unknown) => {
+    $('banner').textContent = `preview failed: ${(e as Error).message}`;
+    $('banner').classList.remove('hid');
+  });
   render();
 });
 
@@ -147,13 +160,14 @@ $('run').onclick = async () => {
   }
 };
 
-window.cfd.listHistory().then((rows: any[]) => {
+window.cfd.listHistory().then((rows) => {
   for (const r of rows.slice(0, 5)) {
     const b = document.createElement('button');
-    b.textContent = `${r.modelName ?? 'run'} — ${r.verdict.title}`;
+    b.textContent = `${r.modelName ?? 'run'} â€” ${r.verdict.title}`;
     b.onclick = () => window.cfd.openHistory(r.caseId);
     $('recent').appendChild(b);
   }
 });
 
-render();
+const pending = await window.cfd.pendingRestore();
+if (pending) applyRestore(pending); else render();

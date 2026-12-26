@@ -1,4 +1,4 @@
-﻿import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, shell } from 'electron';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { createBackend } from '../backend/index.js';
@@ -116,6 +116,8 @@ ipcMain.handle('run:request', async (_e, s: UiSnapshot) => {
 ipcMain.handle('run:cancel', () => cancelRun());
 ipcMain.handle('run:begin', () => ({ ok: true }));
 ipcMain.handle('run:preflight', (_e, s: UiSnapshot) => preflight(s));
+
+ipcMain.handle('review:pending', () => session.take());
 
 ipcMain.handle('history:payload', async () => {
   const entry = lastHistory ? await hist.summary(lastHistory) : null;

@@ -37,6 +37,7 @@ declare global {
       openHistory(id: string): Promise<void>;
       removeHistory(id: string): Promise<void>;
       rerun(id: string): Promise<{ ok: boolean }>;
+      pendingRestore(): Promise<unknown>;
       diagnostics(): Promise<string>;
       onModelLoaded(cb: (model: LoadedModel, cellMm: number) => void): void;
       onBanner(cb: (message: string | null) => void): void;
